@@ -135,6 +135,11 @@ function statusBadgeClass(status: string | undefined): string {
 export function SuperadminModule({ t }: SuperadminModuleProps) {
   const tl = t as Record<string, string>;
   const l = (k: string) => tl[k] ?? PM_EN[k] ?? k;
+  /** Nombre legible del plan («Todo Incluido», no «todo_incluido»). */
+  const planName = (k: string) => {
+    const key = (k ?? "").toLowerCase();
+    return tl[`plan_${key}`] ?? PM_EN[`plan_${key}`] ?? key.replace(/_/g, " ");
+  };
   const { showToast } = useToast();
   void useMachinProDisplayPrefs();
   const saLocale = dateLocaleForUser("en", "CA");
@@ -623,7 +628,7 @@ export function SuperadminModule({ t }: SuperadminModuleProps) {
           <div className="space-y-2">
             {Object.entries(dist).map(([k, v]) => (
               <div key={k} className="flex items-center gap-2 text-sm">
-                <span className="w-24 shrink-0 text-gray-600 dark:text-gray-400 capitalize">{k}</span>
+                <span className="w-24 shrink-0 text-gray-600 dark:text-gray-400 capitalize">{planName(k)}</span>
                 <div className="flex-1 h-2 rounded-full bg-gray-100 dark:bg-gray-700 overflow-hidden">
                   <div
                     className="h-full rounded-full bg-amber-500"
@@ -946,7 +951,7 @@ export function SuperadminModule({ t }: SuperadminModuleProps) {
                   >
                     <td className="px-4 py-3 font-medium text-gray-900 dark:text-gray-100">{c.name}</td>
                     <td className="px-4 py-3 text-gray-700 dark:text-gray-300 capitalize">
-                      {sub?.plan ?? c.plan ?? l("common_dash")}
+                      {sub?.plan ?? c.plan ? planName((sub?.plan ?? c.plan) as string) : l("common_dash")}
                     </td>
                     <td className="px-4 py-3">
                       <span

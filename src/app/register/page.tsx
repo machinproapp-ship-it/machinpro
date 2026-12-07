@@ -284,7 +284,7 @@ export default function RegisterPublicPage() {
                 className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-amber-600"
               />
               <span className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
-                {tx("register_free_terms_prefix", "I accept the")}{" "}
+                {`${tx("register_free_terms_prefix", "I accept the")}\u00a0`}
                 <a
                   href={termsUrl}
                   target="_blank"

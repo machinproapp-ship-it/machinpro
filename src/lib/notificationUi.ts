@@ -53,6 +53,8 @@ export function notificationDisplayBody(
   };
   const localized = map[type];
   if (localized) return localized || null;
+  // Turnos: mostrar la fecha para que varios turnos creados a la vez no parezcan repetidos.
+  if ((type === "shift_created" || type === "shift_updated") && !storedBody && dt) return dt;
   return storedBody ?? null;
 }
 

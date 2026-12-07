@@ -2429,6 +2429,7 @@ export default {
   register_public_cta_landing: "En savoir plus sur la page d’accueil",
   register_public_login: "J’ai déjà un compte",
   login_create_account: "Créer un compte",
+  register_free_country: "Pays / région",
   register_free_title: "Créer votre compte",
   register_free_subtitle: "Essai 14 jours · Confirmez votre e-mail pour commencer",
   register_free_name: "Nom complet",
