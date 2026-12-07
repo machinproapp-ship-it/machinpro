@@ -6,8 +6,9 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { Hazard } from "@/types/hazard";
 
-const LIGHT_TILE = "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png";
-const DARK_TILE = "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
+const LIGHT_TILE = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+/** Mismo mapa en modo oscuro: los mapas de CARTO ahora piden clave (test 6 dic 2026). */
+const DARK_TILE = LIGHT_TILE;
 
 function sevColor(s: string): string {
   const x = s.toLowerCase();
@@ -68,7 +69,7 @@ export function HazardsMapInner({
       className="z-0 h-full w-full rounded-xl"
       scrollWheelZoom
     >
-      <TileLayer attribution='&copy; CARTO' url={isDark ? DARK_TILE : LIGHT_TILE} />
+      <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url={isDark ? DARK_TILE : LIGHT_TILE} />
       {positions.length > 0 ? <FitBounds positions={positions} /> : null}
       {withGps.map((h) => (
         <CircleMarker

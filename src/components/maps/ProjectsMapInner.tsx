@@ -18,8 +18,9 @@ export type ProjectsMapProject = {
   teamCount?: number;
 };
 
-const LIGHT_TILE = "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png";
-const DARK_TILE = "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
+const LIGHT_TILE = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+/** Mismo mapa en modo oscuro: los mapas de CARTO ahora piden clave (test 6 dic 2026). */
+const DARK_TILE = LIGHT_TILE;
 
 function pinColor(p: ProjectsMapProject): string {
   if (p.archived || p.lifecycleStatus === "completed") return "#9ca3af";
@@ -79,7 +80,7 @@ export function ProjectsMapInner({
       className="z-0 h-full w-full rounded-xl"
       scrollWheelZoom
     >
-      <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; CARTO' url={isDark ? DARK_TILE : LIGHT_TILE} />
+      <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a>' url={isDark ? DARK_TILE : LIGHT_TILE} />
       {positions.length > 0 ? <FitBounds positions={positions} /> : null}
       {withCoords.map((p) => (
         <CircleMarker

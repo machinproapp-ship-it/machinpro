@@ -1213,7 +1213,7 @@ export default {
   employee_detail_no_vacation_requests: "Sin solicitudes de vacaciones",
   dashboard_reset_layout: "Restablecer diseño",
   dashboard_drag_hint: "Arrastra para reordenar",
-  project_budget_consumed_total: "CAD {{spent}} consumidos de CAD {{total}} ({{pct}}%)",
+  project_budget_consumed_total: "{{spent}} consumidos de {{total}} ({{pct}}%)",
   project_rfi_counts_open_closed: "RFIs: {{total}} total · {{open}} abiertos · {{closed}} cerrados",
   project_no_rfis_yet: "Aún no hay RFIs",
   project_photos_empty_line1: "Aún no hay fotos.",

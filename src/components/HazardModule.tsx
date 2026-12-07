@@ -253,15 +253,33 @@ export function HazardModule({
     void (async () => {
       const { data } = await supabase
         .from("user_profiles")
-        .select("id, employee_id")
-        .eq("company_id", companyId);
+        .select("id, employee_id, full_name, display_name, email, profile_status, deleted_at")
+        .eq("company_id", companyId)
+        .is("deleted_at", null);
       if (cancelled || !data) return;
-      const opts = (data as { id: string; employee_id: string | null }[]).map((p) => ({
-        id: p.id,
-        name:
-          employees.find((e) => e.id === p.employee_id)?.name ??
-          p.id.slice(0, 8) + "…",
-      }));
+      type ProfRow = {
+        id: string;
+        employee_id: string | null;
+        full_name: string | null;
+        display_name: string | null;
+        email: string | null;
+        profile_status: string | null;
+      };
+      // Nunca mostrar IDs en bruto: nombre del empleado, del perfil o el email; si no hay nada, no se lista.
+      const opts = (data as ProfRow[])
+        .filter((p) => !["inactive", "deleted"].includes(p.profile_status ?? "active"))
+        .map((p) => ({
+          id: p.id,
+          name: (
+            employees.find((e) => e.id === p.employee_id || e.id === p.id)?.name ??
+            p.full_name ??
+            p.display_name ??
+            p.email ??
+            ""
+          ).trim(),
+        }))
+        .filter((o) => o.name.length > 0)
+        .sort((a, b) => a.name.localeCompare(b.name));
       setProfileOptions(opts);
     })();
     return () => {

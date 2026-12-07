@@ -1841,6 +1841,16 @@ export function ProjectsModule({
                 {t.projects_select_detail_hint ?? PM_EN.projects_select_detail_hint}
               </p>
             </div>
+            {canCreateProjects && onOpenNewProject ? (
+              <button
+                type="button"
+                onClick={onOpenNewProject}
+                className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center gap-1.5 self-start rounded-lg bg-[#f97316] px-4 py-2.5 text-sm font-medium text-white hover:bg-orange-600 dark:hover:bg-orange-500"
+              >
+                <Plus className="h-4 w-4 shrink-0" aria-hidden />
+                <span className="whitespace-nowrap">{tl.projects_new ?? PM_EN.projects_new ?? "New project"}</span>
+              </button>
+            ) : null}
           </div>
 
           <div className="mt-4 flex flex-wrap gap-2 border-t border-zinc-100 pt-4 dark:border-slate-700/80" role="group" aria-label={tl.projects_view_toggle_group ?? "View"}>

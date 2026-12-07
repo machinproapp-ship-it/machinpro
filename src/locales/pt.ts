@@ -1138,7 +1138,7 @@ export default {
   employee_detail_no_vacation_requests: "Sem pedidos de férias",
   dashboard_reset_layout: "Repor layout",
   dashboard_drag_hint: "Arrastar para reordenar",
-  project_budget_consumed_total: "CAD {{spent}} consumidos de CAD {{total}} ({{pct}}%)",
+  project_budget_consumed_total: "{{spent}} consumidos de {{total}} ({{pct}}%)",
   project_rfi_counts_open_closed: "RFIs: {{total}} total · {{open}} abertos · {{closed}} fechados",
   project_no_rfis_yet: "Ainda sem RFIs",
   project_photos_empty_line1: "Ainda sem fotos.",

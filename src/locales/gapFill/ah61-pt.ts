@@ -242,7 +242,7 @@ export const AH61_GAP_PT: Record<string, string> = {
   production_catalog_show_inactive: "Mostrar inativo",
   production_pay_production_note: "O pagamento é calculado a partir das unidades produzidas.",
   project_budget_alert_capacity: "Aviso: orçamento a {{pct}}% da capacidade",
-  project_budget_consumed_detail: "CAD {{spent}} consumido de CAD {{budget}} ({{pct}}%)",
+  project_budget_consumed_detail: "{{spent}} consumido de {{budget}} ({{pct}}%)",
   project_budget_consumed_progress: "Orçamento Consumido",
   project_budget_pct_used: "% que utilizaram",
   project_budget_progress_label: "A execução orçamental",

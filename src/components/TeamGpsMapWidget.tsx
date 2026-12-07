@@ -48,8 +48,8 @@ type RouteLine = {
 };
 
 const REFRESH_MS = 120_000;
-const LIGHT_TILE_URL = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
-const DARK_TILE_URL = "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
+const LIGHT_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const DARK_TILE_URL = LIGHT_TILE_URL;
 const ROUTE_COLORS = ["#2563eb", "#dc2626", "#16a34a", "#9333ea", "#d97706", "#0f766e"];
 
 function ensureLeafletDefaultIcons(): void {

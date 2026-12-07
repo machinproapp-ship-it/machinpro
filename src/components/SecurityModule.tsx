@@ -239,6 +239,17 @@ export function SecurityModule({
     ]
   );
 
+  /** Nombre de quien hizo cada acción de auditoría; nunca el ID en bruto. */
+  const auditUserLabel = useCallback(
+    (row: { user_name?: string | null; user_id?: string | null }) => {
+      const nm = (row.user_name ?? "").trim();
+      if (nm) return nm;
+      const fromEmp = row.user_id ? employees.find((e) => e.id === row.user_id)?.name : undefined;
+      return (fromEmp ?? "").trim() || "—";
+    },
+    [employees]
+  );
+
   const firstAllowed = useMemo((): SecurityTabId => {
     const order: SecurityTabId[] = [
       "overview",
@@ -293,7 +304,7 @@ export function SecurityModule({
       ];
       for (const row of auditLogs) {
         const when = formatDateTime(row.created_at, dateLocale, timeZone);
-        const user = row.user_name ?? row.user_id ?? "—";
+        const user = auditUserLabel(row);
         const action = getAuditActionLabel(row.action, row.entity_type, t);
         const entity = [row.entity_name ?? row.entity_id, getAuditEntityTypeLabel(row.entity_type, t)]
           .filter(Boolean)
@@ -317,7 +328,7 @@ export function SecurityModule({
     } catch {
       showToast("error", L("export_error", "Export error"));
     }
-  }, [auditLogs, companyId, companyName, dateLocale, timeZone, t, showToast]);
+  }, [auditLogs, auditUserLabel, companyId, companyName, dateLocale, timeZone, t, showToast]);
 
   const exportSafetyPdf = useCallback(async () => {
     const labels = t;
@@ -633,7 +644,7 @@ export function SecurityModule({
                                 {getAuditActionLabel(row.action, row.entity_type, t)}
                               </td>
                               <td className="py-3 px-3 text-sm text-zinc-600 dark:text-zinc-300">
-                                {row.user_name ?? row.user_id ?? "—"}
+                                {auditUserLabel(row)}
                               </td>
                               <td
                                 className="py-3 px-3 text-sm text-zinc-700 dark:text-zinc-200 max-w-[200px] truncate"
@@ -672,7 +683,7 @@ export function SecurityModule({
                               {getAuditActionLabel(row.action, row.entity_type, t)}
                             </p>
                             <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                              {(row.user_name ?? row.user_id ?? "—") + " · " + when}
+                              {(auditUserLabel(row)) + " · " + when}
                             </p>
                             {(row.entity_name ?? row.entity_id) ? (
                               <p

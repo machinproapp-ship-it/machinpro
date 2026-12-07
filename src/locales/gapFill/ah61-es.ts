@@ -164,7 +164,7 @@ export const AH61_GAP_ES: Record<string, string> = {
   pdf_swp_pending_list: "Pendiente",
   pdf_swp_signed_by: "Firmado",
   pdf_total: "Total actual de tropas",
-  project_budget_consumed_detail: "CAD {{spent}} consumido de CAD {{budget}} ({{pct}}%)",
+  project_budget_consumed_detail: "{{spent}} consumido de {{budget}} ({{pct}}%)",
   project_no_recent_photos: "Aún no hay ninguna foto",
   project_rfi_counts: "Solicitudes de información: {{total}} total · {{pendiente}} pendiente · {{respondida}} respondida",
   projects_map_no_coords: "Ningún proyecto tiene coordenadas de mapa todavía. Añade una ubicación en el registro del proyecto para ver los pines.",

@@ -5854,9 +5854,15 @@ export default function Home() {
     });
   }, [formInstances, rolePerms.canViewOnlyAssignedProjects, rolePerms.canViewProjects, user?.id, currentUserEmployeeId, profile?.id, visibleProjects]);
 
+  /** Evita que varios clics seguidos guarden la misma solicitud varias veces. */
+  const vacationSubmitInFlightRef = useRef(false);
+
   const handleCreateVacationRequest = useCallback(
     async (start: string, end: string, notes: string, absenceKind?: string): Promise<boolean> => {
       if (!supabase || !companyId || !user?.id) return false;
+      if (vacationSubmitInFlightRef.current) return false;
+      vacationSubmitInFlightRef.current = true;
+      try {
       const tl = t as Record<string, string>;
       const d0 = new Date(start + "T12:00:00");
       const d1 = new Date(end + "T12:00:00");
@@ -5943,6 +5949,9 @@ export default function Home() {
         });
       }
       return true;
+      } finally {
+        vacationSubmitInFlightRef.current = false;
+      }
     },
     [supabase, companyId, user?.id, user?.email, profile?.fullName, profile?.email, t, activeEmployees, vacationRequests, showToast]
   );

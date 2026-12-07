@@ -254,7 +254,7 @@ export function CorrectiveActionsModule({
       };
       setProfileOptions(
         (data as Row[])
-          .filter((p) => (p.profile_status ?? "active") !== "inactive")
+          .filter((p) => !["inactive", "deleted"].includes(p.profile_status ?? "active"))
           .map((p) => ({
             id: p.id,
             // Nombre real de la persona; el código interno nunca se muestra.

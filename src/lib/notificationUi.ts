@@ -25,6 +25,11 @@ export function notificationDisplayTitle(type: string, storedTitle: string, tl: 
     cert_expiring_15: tl.notif_cert_expiring_15_title ?? storedTitle,
     cert_expiring_7: tl.notif_cert_expiring_7_title ?? storedTitle,
     cert_expired: tl.notif_cert_expired_title ?? storedTitle,
+    // Vacaciones: se muestran en el idioma de quien las lee, no en el de quien las creó.
+    vacation_pending_approval:
+      tl.notif_vacation_pending_title ?? tl.schedule_vacation_pending_list ?? storedTitle,
+    vacation_approved: tl.notif_vacation_approved_title ?? tl.vacations_approved ?? storedTitle,
+    vacation_rejected: tl.notif_vacation_rejected_title ?? storedTitle,
   };
   return map[type] ?? storedTitle ?? "";
 }

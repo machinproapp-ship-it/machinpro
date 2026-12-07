@@ -794,7 +794,8 @@ export function FormsModule({
       projectNameById[pid] ??
       getProject(pid)?.name ??
       inst.contextName ??
-      pid
+      // Nunca mostrar el identificador interno de la obra.
+      "—"
     );
   };
 
