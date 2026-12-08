@@ -852,7 +852,7 @@ export default {
   common_off: "Aus",
   common_close: "Schließen",
   dashboard_management_section: "Verwaltung",
-  dashboard_operations_panel: "Operatives Panel",
+  dashboard_operations_panel: "Betriebsübersicht",
   dashboard_customize: "Anpassen",
   dashboard_customize_save: "Speichern",
   dashboard_customize_cancel: "Abbrechen",

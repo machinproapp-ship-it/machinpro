@@ -91,7 +91,7 @@ export function dateLocaleForUser(language: string, countryCode: string): string
     if (language === "en") return "en-US";
     if (language === "es") return "es-MX";
     if (language === "fr") return "fr-CA";
-    return "en-US";
+    // Otros idiomas: fecha en el idioma de la persona, no en inglés (re-test 8 dic 2026).
   }
   const m: Record<string, string> = {
     es: "es-ES",
