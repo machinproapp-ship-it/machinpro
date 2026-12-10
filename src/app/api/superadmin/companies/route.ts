@@ -29,20 +29,27 @@ export async function GET(req: NextRequest) {
     if (row.company_id) subByCompany.set(row.company_id, s as Record<string, unknown>);
   }
 
-  const { data: profiles } = await admin.from("user_profiles").select("company_id, profile_status, updated_at");
+  // user_profiles no tiene updated_at: contar perfiles activos y sacar el último acceso de la auditoría.
+  const { data: profiles } = await admin.from("user_profiles").select("company_id, profile_status");
   const userCountByCompany: Record<string, number> = {};
   const lastAccessByCompany: Record<string, string> = {};
   for (const p of profiles ?? []) {
-    const row = p as { company_id: string | null; profile_status?: string | null; updated_at?: string | null };
+    const row = p as { company_id: string | null; profile_status?: string | null };
     if (!row.company_id) continue;
     const st = String(row.profile_status ?? "active").toLowerCase().trim();
     if (st !== "active") continue;
     userCountByCompany[row.company_id] = (userCountByCompany[row.company_id] ?? 0) + 1;
-    const uat = typeof row.updated_at === "string" ? row.updated_at : null;
-    if (uat) {
-      const prev = lastAccessByCompany[row.company_id];
-      if (!prev || new Date(uat).getTime() > new Date(prev).getTime()) lastAccessByCompany[row.company_id] = uat;
-    }
+  }
+  const { data: logins } = await admin
+    .from("audit_logs")
+    .select("company_id, created_at")
+    .eq("action", "auth_login")
+    .order("created_at", { ascending: false })
+    .limit(5000);
+  for (const l of logins ?? []) {
+    const row = l as { company_id: string | null; created_at: string | null };
+    if (!row.company_id || !row.created_at) continue;
+    if (!lastAccessByCompany[row.company_id]) lastAccessByCompany[row.company_id] = row.created_at;
   }
 
   let projectCountByCompany: Record<string, number> = {};

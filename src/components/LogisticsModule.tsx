@@ -477,6 +477,16 @@ function projectAssignmentChipClass(assigned: boolean): string {
   return "border border-zinc-300 dark:border-zinc-600 bg-zinc-50/90 dark:bg-zinc-800/60 text-zinc-700 dark:text-zinc-300";
 }
 
+/** Precio de inventario con su moneda (CAD), no con «$» suelto. */
+function formatInvPrice(v: number): string {
+  const loc = typeof navigator !== "undefined" && navigator.language ? navigator.language : "en-CA";
+  try {
+    return new Intl.NumberFormat(loc, { style: "currency", currency: "CAD", maximumFractionDigits: 2 }).format(v ?? 0);
+  } catch {
+    return `CAD ${(v ?? 0).toFixed(2)}`;
+  }
+}
+
 export function LogisticsModule({
   inspectionsPanel,
   moduleTitle,
@@ -1458,7 +1468,7 @@ export function LogisticsModule({
                     <span className="break-words font-medium text-zinc-700 dark:text-zinc-200">
                       {formatInventoryUnitLabel(item, t)}
                     </span>
-                    <span className="hidden break-words sm:block">${item.purchasePriceCAD.toFixed(2)}</span>
+                    <span className="hidden break-words sm:block">{formatInvPrice(item.purchasePriceCAD)}</span>
                     {isTrackedAsset(item) && (
                       <span className="col-span-full sm:col-span-2">
                         <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ${projectAssignmentChipClass(!!item.assignedToProjectId)}`}>
@@ -1660,7 +1670,7 @@ export function LogisticsModule({
                     </td>
                     <td className="px-4 py-3 text-zinc-700 dark:text-zinc-300">{item.quantity}</td>
                     <td className="px-4 py-3 text-zinc-700 dark:text-zinc-300">{formatInventoryUnitOnly(item, t)}</td>
-                    <td className="px-4 py-3 text-zinc-700 dark:text-zinc-300">${item.purchasePriceCAD.toFixed(2)}</td>
+                    <td className="px-4 py-3 text-zinc-700 dark:text-zinc-300">{formatInvPrice(item.purchasePriceCAD)}</td>
                     <td className="px-4 py-3">
                       {isTrackedAsset(item) ? (
                         <span className={`inline-flex items-center rounded-md px-2 py-1 text-xs font-medium ${projectAssignmentChipClass(!!item.assignedToProjectId)}`}>

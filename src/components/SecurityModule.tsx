@@ -306,7 +306,7 @@ export function SecurityModule({
         const when = formatDateTime(row.created_at, dateLocale, timeZone);
         const user = auditUserLabel(row);
         const action = getAuditActionLabel(row.action, row.entity_type, t);
-        const entity = [row.entity_name ?? row.entity_id, getAuditEntityTypeLabel(row.entity_type, t)]
+        const entity = [row.entity_name ?? null, getAuditEntityTypeLabel(row.entity_type, t)]
           .filter(Boolean)
           .join(" · ");
         let details = "";
@@ -648,9 +648,9 @@ export function SecurityModule({
                               </td>
                               <td
                                 className="py-3 px-3 text-sm text-zinc-700 dark:text-zinc-200 max-w-[200px] truncate"
-                                title={row.entity_name ?? row.entity_id}
+                                title={row.entity_name ?? "—"}
                               >
-                                {row.entity_name ?? row.entity_id}
+                                {row.entity_name ?? "—"}
                               </td>
                               <td className="py-3 px-3">
                                 <span className="inline-flex rounded-full bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-xs font-medium text-zinc-700 dark:text-zinc-300">
@@ -685,12 +685,12 @@ export function SecurityModule({
                             <p className="text-xs text-zinc-500 dark:text-zinc-400">
                               {(auditUserLabel(row)) + " · " + when}
                             </p>
-                            {(row.entity_name ?? row.entity_id) ? (
+                            {row.entity_name ? (
                               <p
                                 className="text-xs text-zinc-600 dark:text-zinc-300 truncate"
-                                title={row.entity_name ?? row.entity_id}
+                                title={row.entity_name ?? "—"}
                               >
-                                {row.entity_name ?? row.entity_id}
+                                {row.entity_name ?? "—"}
                               </p>
                             ) : null}
                             <span className="inline-flex rounded-full bg-zinc-100 dark:bg-zinc-800 px-2 py-0.5 text-xs font-medium text-zinc-700 dark:text-zinc-300">
