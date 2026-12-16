@@ -119,28 +119,68 @@ function loadImageNaturalSize(url: string): Promise<{ width: number; height: num
   });
 }
 
-async function pdfFirstPageToPng(file: File): Promise<{ blob: Blob; width: number; height: number }> {
+/** Lado largo objetivo al rasterizar una hoja de plano: suficiente para leer cotas y leyendas con zoom. */
+const PDF_TARGET_LONG_SIDE = 5000;
+/** Límite de píxeles por hoja (los móviles no pintan lienzos mucho mayores). */
+const PDF_MAX_PIXELS = 16_000_000;
+/** Cloudinary (plan gratuito) admite imágenes de hasta 10 MB. */
+const MAX_UPLOAD_BYTES = 9_500_000;
+
+type PdfDocLike = { numPages: number; getPage: (n: number) => Promise<unknown> };
+
+async function openPdf(file: File): Promise<PdfDocLike> {
   const pdfjs = await import("pdfjs-dist");
   if (typeof window !== "undefined") {
     pdfjs.GlobalWorkerOptions.workerSrc =
       "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
   }
   const buf = await file.arrayBuffer();
-  const pdf = await pdfjs.getDocument({ data: buf }).promise;
-  const page = await pdf.getPage(1);
-  const scale = 2;
+  return (await pdfjs.getDocument({ data: buf }).promise) as unknown as PdfDocLike;
+}
+
+/** Rasteriza una página del PDF en alta resolución (PNG; JPEG si el PNG pasa del límite de subida). */
+async function pdfPageToImage(
+  pdf: PdfDocLike,
+  pageNumber: number
+): Promise<{ blob: Blob; width: number; height: number; ext: "png" | "jpg" }> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const page = (await pdf.getPage(pageNumber)) as any;
+  const base = page.getViewport({ scale: 1 });
+  let scale = PDF_TARGET_LONG_SIDE / Math.max(base.width, base.height);
+  if (base.width * base.height * scale * scale > PDF_MAX_PIXELS) {
+    scale = Math.sqrt(PDF_MAX_PIXELS / (base.width * base.height));
+  }
+  scale = Math.max(1, scale);
   const viewport = page.getViewport({ scale });
   const canvas = document.createElement("canvas");
-  canvas.width = viewport.width;
-  canvas.height = viewport.height;
+  canvas.width = Math.floor(viewport.width);
+  canvas.height = Math.floor(viewport.height);
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("canvas");
-  const task = page.render({ canvasContext: ctx, viewport });
-  await task.promise;
-  const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("blob"))), "image/png");
-  });
-  return { blob, width: canvas.width, height: canvas.height };
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  await page.render({ canvasContext: ctx, viewport }).promise;
+  const toBlob = (type: string, q?: number) =>
+    new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("blob"))), type, q);
+    });
+  let blob = await toBlob("image/png");
+  let ext: "png" | "jpg" = "png";
+  if (blob.size > MAX_UPLOAD_BYTES) {
+    for (const q of [0.92, 0.85, 0.75]) {
+      blob = await toBlob("image/jpeg", q);
+      ext = "jpg";
+      if (blob.size <= MAX_UPLOAD_BYTES) break;
+    }
+  }
+  canvas.width = 0;
+  canvas.height = 0;
+  return { blob, width: Math.floor(viewport.width), height: Math.floor(viewport.height), ext };
+}
+
+async function pdfFirstPageToPng(file: File): Promise<{ blob: Blob; width: number; height: number; ext: "png" | "jpg" }> {
+  const pdf = await openPdf(file);
+  return pdfPageToImage(pdf, 1);
 }
 
 const UPLOAD_ACCEPT = ["image/png", "image/jpeg", "application/pdf"] as const;
@@ -232,6 +272,7 @@ export default function BlueprintViewer({
   const [uploadName, setUploadName] = useState("");
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{ done: number; total: number } | null>(null);
   const [uploadDragActive, setUploadDragActive] = useState(false);
   const uploadFileInputRef = useRef<HTMLInputElement>(null);
   const uploadDragDepthRef = useRef(0);
@@ -621,7 +662,7 @@ export default function BlueprintViewer({
     if (!viewportRef.current?.contains(e.target as Node)) return;
     e.preventDefault();
     const delta = e.deltaY > 0 ? -0.1 : 0.1;
-    setZoom((z) => clamp(z + delta, 0.25, 5));
+    setZoom((z) => clamp(z + delta, 0.25, 8));
   }, []);
 
   const toggleLayer = (id: BlueprintLayer) => {
@@ -984,7 +1025,7 @@ export default function BlueprintViewer({
         blob = r.blob;
         w = r.width;
         h = r.height;
-        fname = "blueprint-page1.png";
+        fname = `blueprint-page1.${r.ext}`;
         fileType = "pdf";
       } else {
         const url = URL.createObjectURL(versionFile);
@@ -1123,24 +1164,100 @@ export default function BlueprintViewer({
     setSelectedId(targetId);
   };
 
+  /** Guarda una hoja de plano (nueva o nueva versión si ya existe una con el mismo nombre). */
+  const saveBlueprintSheet = async (
+    sheetName: string,
+    blob: Blob,
+    fname: string,
+    dims: { w: number | null; h: number | null },
+    fileType: "image" | "pdf"
+  ): Promise<string | null> => {
+    if (!supabase || !companyId || !userProfileId) return null;
+    let { w, h } = dims;
+    const imageUrl = await uploadToCloudinary(blob, fname);
+    if (w == null || h == null) {
+      try {
+        const dim = await loadImageNaturalSize(imageUrl);
+        w = dim.width;
+        h = dim.height;
+      } catch {
+        w = 1200;
+        h = 800;
+      }
+    }
+    const siblings = rows.filter((r) => r.name === sheetName);
+    const nextVersion = siblings.length > 0 ? Math.max(...siblings.map((r) => r.version)) + 1 : 1;
+    const parentId =
+      siblings.length > 0 ? [...siblings].sort((x, y) => y.version - x.version)[0]?.id ?? null : null;
+    if (siblings.length > 0) {
+      await supabase
+        .from("blueprints")
+        .update({ is_active: false })
+        .eq("company_id", companyId)
+        .eq("project_id", projectId)
+        .eq("name", sheetName);
+    }
+    const insert = {
+      company_id: companyId,
+      project_id: projectId,
+      project_name: projectName,
+      name: sheetName,
+      version: nextVersion,
+      image_url: imageUrl,
+      file_type: fileType,
+      width: w,
+      height: h,
+      is_active: true,
+      parent_version_id: parentId,
+      version_notes: null,
+      created_by: userProfileId,
+      created_by_name: userName,
+    };
+    const { data, error } = await supabase.from("blueprints").insert(insert).select("id").single();
+    if (error) throw error;
+    await logAuditEvent({
+      company_id: companyId,
+      user_id: userProfileId,
+      user_name: userName,
+      action: "blueprint_uploaded",
+      entity_type: "blueprint",
+      entity_id: String(data?.id ?? ""),
+      entity_name: sheetName,
+      new_value: { project_id: projectId, image_url: imageUrl, version: nextVersion },
+    });
+    return data?.id ? String(data.id) : null;
+  };
+
   const submitUpload = async () => {
     if (!supabase || !companyId || !userProfileId || !uploadName.trim() || !uploadFile) return;
     setUploading(true);
+    setUploadProgress(null);
     try {
-      let blob: Blob = uploadFile;
-      let fname = uploadFile.name;
-      let w: number | null = null;
-      let h: number | null = null;
-      let fileType: "image" | "pdf" = "image";
-
+      const trimmedName = uploadName.trim();
+      let firstId: string | null = null;
       if (uploadFile.type === "application/pdf") {
-        const r = await pdfFirstPageToPng(uploadFile);
-        blob = r.blob;
-        w = r.width;
-        h = r.height;
-        fname = "blueprint-page1.png";
-        fileType = "pdf";
+        const pdf = await openPdf(uploadFile);
+        const total = Math.max(1, pdf.numPages);
+        const sheetWord = t.blueprints_sheet_word ?? "Hoja";
+        for (let i = 1; i <= total; i++) {
+          setUploadProgress({ done: i - 1, total });
+          const r = await pdfPageToImage(pdf, i);
+          // Un PDF de varias páginas se guarda como una hoja por página («Nombre — Hoja 3»).
+          // Si se vuelve a subir con el mismo nombre, cada hoja pasa a ser una nueva versión.
+          const sheetName = total > 1 ? `${trimmedName} — ${sheetWord} ${i}` : trimmedName;
+          const id = await saveBlueprintSheet(
+            sheetName,
+            r.blob,
+            `blueprint-p${i}.${r.ext}`,
+            { w: r.width, h: r.height },
+            "pdf"
+          );
+          if (!firstId) firstId = id;
+        }
+        setUploadProgress({ done: total, total });
       } else {
+        let w: number | null = null;
+        let h: number | null = null;
         const url = URL.createObjectURL(uploadFile);
         try {
           const dim = await loadImageNaturalSize(url);
@@ -1151,73 +1268,16 @@ export default function BlueprintViewer({
           h = null;
         }
         URL.revokeObjectURL(url);
+        firstId = await saveBlueprintSheet(trimmedName, uploadFile, uploadFile.name, { w, h }, "image");
       }
-
-      const imageUrl = await uploadToCloudinary(blob, fname);
-      if (w == null || h == null) {
-        try {
-          const dim = await loadImageNaturalSize(imageUrl);
-          w = dim.width;
-          h = dim.height;
-        } catch {
-          w = 1200;
-          h = 800;
-        }
-      }
-
-      const trimmedName = uploadName.trim();
-      const siblings = rows.filter((r) => r.name === trimmedName);
-      const nextVersion =
-        siblings.length > 0 ? Math.max(...siblings.map((r) => r.version)) + 1 : 1;
-      const parentId =
-        siblings.length > 0
-          ? [...siblings].sort((a, b) => b.version - a.version)[0]?.id ?? null
-          : null;
-
-      if (siblings.length > 0) {
-        await supabase
-          .from("blueprints")
-          .update({ is_active: false })
-          .eq("company_id", companyId)
-          .eq("project_id", projectId)
-          .eq("name", trimmedName);
-      }
-
-      const insert = {
-        company_id: companyId,
-        project_id: projectId,
-        project_name: projectName,
-        name: trimmedName,
-        version: nextVersion,
-        image_url: imageUrl,
-        file_type: fileType,
-        width: w,
-        height: h,
-        is_active: true,
-        parent_version_id: parentId,
-        version_notes: null,
-        created_by: userProfileId,
-        created_by_name: userName,
-      };
-      const { data, error } = await supabase.from("blueprints").insert(insert).select("id").single();
-      if (error) throw error;
-      await logAuditEvent({
-        company_id: companyId,
-        user_id: userProfileId,
-        user_name: userName,
-        action: "blueprint_uploaded",
-        entity_type: "blueprint",
-        entity_id: String(data?.id ?? ""),
-        entity_name: uploadName.trim(),
-        new_value: { project_id: projectId, image_url: imageUrl },
-      });
       closeUploadModal();
       await loadBlueprints();
-      if (data?.id) setSelectedId(String(data.id));
+      if (firstId) setSelectedId(firstId);
     } catch (e) {
       console.error(e);
     } finally {
       setUploading(false);
+      setUploadProgress(null);
     }
   };
 
@@ -1252,7 +1312,7 @@ export default function BlueprintViewer({
       e.preventDefault();
       const d = touchDistance(e.touches[0], e.touches[1]);
       const ratio = d / pinchRef.current.dist;
-      setZoom(clamp(pinchRef.current.z * ratio, 0.25, 5));
+      setZoom(clamp(pinchRef.current.z * ratio, 0.25, 8));
     }
   };
 
@@ -1426,7 +1486,7 @@ export default function BlueprintViewer({
             <div className="flex flex-wrap gap-2 items-center">
               <button
                 type="button"
-                onClick={() => setZoom((z) => clamp(z + 0.15, 0.25, 5))}
+                onClick={() => setZoom((z) => clamp(z * 1.25, 0.25, 8))}
                 className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-gray-300 dark:border-gray-600 text-gray-800 dark:text-gray-200"
                 aria-label={tx("blueprints_zoom_in")}
               >
@@ -1434,7 +1494,7 @@ export default function BlueprintViewer({
               </button>
               <button
                 type="button"
-                onClick={() => setZoom((z) => clamp(z - 0.15, 0.25, 5))}
+                onClick={() => setZoom((z) => clamp(z / 1.25, 0.25, 8))}
                 className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl border border-gray-300 dark:border-gray-600 text-gray-800 dark:text-gray-200"
                 aria-label={tx("blueprints_zoom_out")}
               >
@@ -1663,6 +1723,11 @@ export default function BlueprintViewer({
               }}
             />
 
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              {t.blueprints_upload_pdf_hint ??
+                "Si el PDF tiene varias páginas, cada página se guarda como una hoja aparte, en alta resolución para leer cotas y leyendas con zoom."}
+            </p>
+
             <div>
               <button
                 type="button"
@@ -1741,7 +1806,11 @@ export default function BlueprintViewer({
               className="w-full min-h-[44px] rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-semibold py-3 disabled:opacity-50 disabled:pointer-events-none"
             >
               {uploading
-                ? (tx("hazards_loading"))
+                ? uploadProgress && uploadProgress.total > 1
+                  ? (t.blueprints_upload_progress ?? "Subiendo hoja {done} de {total}…")
+                      .replace("{done}", String(Math.min(uploadProgress.done + 1, uploadProgress.total)))
+                      .replace("{total}", String(uploadProgress.total))
+                  : tx("hazards_loading")
                 : (t.blueprints_upload_save ?? tx("hazards_save"))}
             </button>
           </div>

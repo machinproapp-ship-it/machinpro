@@ -4079,14 +4079,20 @@ export default function ScheduleModule({
                                 <td key={ymd} className="px-0.5 py-1 align-middle text-center">
                                   <span
                                     title={title || undefined}
-                                    className={`mx-auto block min-h-[26px] min-w-[26px] rounded-md sm:min-h-[32px] sm:min-w-[32px] ${
+                                    className={`mx-auto flex min-h-[26px] min-w-[26px] max-w-[96px] items-center justify-center overflow-hidden rounded-md px-1 sm:min-h-[32px] sm:min-w-[32px] sm:max-w-[140px] ${
                                       count === 0
                                         ? "bg-emerald-100 dark:bg-emerald-900/35"
                                         : count === 1
                                           ? "bg-amber-100 dark:bg-amber-900/35"
                                           : "bg-red-100 dark:bg-red-900/35"
                                     }`}
-                                  />
+                                  >
+                                    {count > 0 && title ? (
+                                      <span className="hidden truncate text-[10px] font-medium leading-tight text-zinc-800 dark:text-zinc-100 sm:block sm:text-[11px]">
+                                        {title}
+                                      </span>
+                                    ) : null}
+                                  </span>
                                 </td>
                               ))}
                             </tr>
