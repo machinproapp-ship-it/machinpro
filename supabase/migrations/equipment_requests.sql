@@ -35,18 +35,21 @@ create index if not exists equipment_requests_asset_idx on public.equipment_requ
 
 alter table public.equipment_requests enable row level security;
 
+create or replace function public.er_can_view_all()
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.user_has_permission(auth.uid(), 'canApproveEquipmentRequests')
+      or public.user_has_permission(auth.uid(), 'canApproveEquipmentRequestsFinal')
+      or public.user_has_permission(auth.uid(), 'canViewLogistics')
+      or public.user_has_permission(auth.uid(), 'canViewFleet')
+      or public.user_has_permission(auth.uid(), 'canViewInventory');
+$$;
+grant execute on function public.er_can_view_all() to authenticated;
+
 drop policy if exists equipment_requests_select on public.equipment_requests;
 create policy equipment_requests_select on public.equipment_requests
   for select using (
     company_id = public.get_my_company_id()
-    and (
-      requested_by = auth.uid()
-      or public.user_has_permission(auth.uid(), 'canApproveEquipmentRequests')
-      or public.user_has_permission(auth.uid(), 'canApproveEquipmentRequestsFinal')
-      or public.user_has_permission(auth.uid(), 'canViewLogistics')
-      or public.user_has_permission(auth.uid(), 'canViewFleet')
-      or public.user_has_permission(auth.uid(), 'canViewInventory')
-    )
+    and (requested_by = auth.uid() or public.er_can_view_all())
   );
 -- Sin políticas de insert/update/delete: solo las funciones de abajo escriben.
 

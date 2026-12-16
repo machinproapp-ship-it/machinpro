@@ -296,6 +296,8 @@ export interface ProjectsModuleProps {
   canAnnotateBlueprints?: boolean;
   cloudName?: string;
   onOpenResourceRequest?: (projectId: string) => void;
+  /** Reservar un vehículo o equipo libre para unas fechas (solicitudes de equipo). */
+  onOpenEquipmentRequest?: (projectId: string) => void;
   resourceRequests?: ResourceRequest[];
   onConfirmReception?: (requestId: string) => Promise<boolean> | void;
   onCancelResourceRequest?: (requestId: string) => Promise<boolean> | void;
@@ -653,6 +655,7 @@ export function ProjectsModule({
   canAnnotateBlueprints,
   cloudName = "",
   onOpenResourceRequest,
+  onOpenEquipmentRequest,
   resourceRequests = [],
   onConfirmReception,
   onCancelResourceRequest,
@@ -2860,7 +2863,7 @@ export function ProjectsModule({
         {/* ══ TAB INVENTARIO ══ */}
         {activeTab === "inventario" && (
           <div className="space-y-6">
-            {(canEdit || onOpenResourceRequest) && (
+            {(canEdit || onOpenResourceRequest || onOpenEquipmentRequest) && (
               <div className="mb-4 flex flex-wrap gap-2">
                 {canEdit && (
                 <div className="flex-1 min-w-[220px] flex gap-2">
@@ -2898,6 +2901,16 @@ export function ProjectsModule({
                   >
                     <PackagePlus className="h-4 w-4" />
                     {t.requestResources ?? PM_EN.requestResources}
+                  </button>
+                )}
+                {onOpenEquipmentRequest && selectedProject && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenEquipmentRequest(selectedProject.id)}
+                    className="flex items-center gap-2 rounded-xl border border-amber-600 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20 px-4 py-2.5 text-sm font-medium min-h-[44px] transition-colors"
+                  >
+                    <Truck className="h-4 w-4" />
+                    {(t as Record<string, string>).er_book_button ?? "Reservar vehículo o equipo"}
                   </button>
                 )}
               </div>

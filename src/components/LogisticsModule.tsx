@@ -27,6 +27,7 @@ import {
   Download,
   Loader2,
   ShieldCheck,
+  CalendarRange,
 } from "lucide-react";
 import type { ComplianceField, ComplianceRecord } from "@/types/homePage";
 import type { InventoryLedgerRow, InventoryMovementKind } from "@/types/inventoryLedger";
@@ -60,7 +61,7 @@ const InventoryQrScannerModal = dynamic(
   { ssr: false }
 );
 
-export type WarehouseSubTabId = "inventory" | "fleet" | "rentals" | "suppliers" | "byProject" | "incidents" | "orders" | "inspections";
+export type WarehouseSubTabId = "inventory" | "fleet" | "rentals" | "suppliers" | "byProject" | "incidents" | "orders" | "inspections" | "bookings";
 
 type LogisticsDeleteKind = "inventory" | "fleet" | "rental" | "supplier";
 export type InventoryItemType = "consumable" | "tool" | "equipment" | "material";
@@ -207,6 +208,9 @@ import type { ResourceRequest, ResourceRequestItem, ResourceRequestStatus } from
 export interface LogisticsModuleProps {
   /** Panel de inspecciones previas al uso (lo monta page.tsx con permisos y empresa). */
   inspectionsPanel?: React.ReactNode;
+  /** Reservas de vehículos y equipos (lo monta page.tsx con permisos y empresa). */
+  equipmentRequestsPanel?: React.ReactNode;
+  equipmentRequestsBadge?: number;
   /** Título del módulo (p. ej. "Inspecciones" para quien solo inspecciona). */
   moduleTitle?: string;
   /** Aviso cuando inventario/flota no se han podido guardar en Supabase. */
@@ -489,6 +493,8 @@ function formatInvPrice(v: number): string {
 
 export function LogisticsModule({
   inspectionsPanel,
+  equipmentRequestsPanel,
+  equipmentRequestsBadge,
   moduleTitle,
   syncError,
   inspectionsBadge,
@@ -1081,6 +1087,13 @@ export function LogisticsModule({
       badge: pendingOrders,
     });
   if (warehouseSectionsEnabled.inventory) tabs.push({ id: "incidents", label: tlLabels.incidents ?? "Incidents", icon: <AlertTriangle className="h-4 w-4" />, badge: unreviewedIncidents });
+  if (equipmentRequestsPanel)
+    tabs.push({
+      id: "bookings",
+      label: tlLabels.er_tab ?? "Reservas",
+      icon: <CalendarRange className="h-4 w-4" />,
+      badge: equipmentRequestsBadge,
+    });
   if (inspectionsPanel)
     tabs.push({ id: "inspections", label: tlLabels.inspections ?? "Inspecciones", icon: <ShieldCheck className="h-4 w-4" />, badge: inspectionsBadge });
 
@@ -3267,6 +3280,7 @@ export function LogisticsModule({
       )}
 
       {warehouseSubTab === "inspections" && inspectionsPanel}
+      {warehouseSubTab === "bookings" && equipmentRequestsPanel}
       {warehouseSubTab === "incidents" && (
         <div className="space-y-4">
           <h3 className="text-lg font-semibold text-zinc-900 dark:text-white flex items-center gap-2">

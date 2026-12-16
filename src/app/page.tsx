@@ -115,6 +115,10 @@ const EmployeesModule = dynamic(
   () => import("@/components/EmployeesModule").then((m) => ({ default: m.EmployeesModule })),
   { ssr: false, loading: moduleRouteFallback }
 );
+const EquipmentRequestsPanel = dynamic(
+  () => import("@/components/EquipmentRequestsPanel").then((m) => ({ default: m.EquipmentRequestsPanel })),
+  { ssr: false }
+);
 const LogisticsModule = dynamic(
   () => import("@/components/LogisticsModule").then((m) => ({ default: m.LogisticsModule })),
   { ssr: false, loading: moduleRouteFallback }
@@ -2392,6 +2396,8 @@ export default function Home() {
     } catch { return []; }
   });
   const [requestModalProjectId, setRequestModalProjectId] = useState<string | null>(null);
+  /** Reservar vehículo o equipo desde una obra (abre el panel de reservas). */
+  const [equipmentModalProjectId, setEquipmentModalProjectId] = useState<string | null>(null);
   const [requestNeededBy, setRequestNeededBy] = useState<string>("");
   const [requestNotes, setRequestNotes] = useState<string>("");
   const [requestQuantities, setRequestQuantities] = useState<Record<string, number>>({});
@@ -7231,6 +7237,34 @@ export default function Home() {
     );
   };
 
+  const isAdminRole = effectiveRole === "admin";
+  const erCanRequest = isAdminRole || !!rolePerms.canRequestEquipment;
+  const erCanApprove1 = isAdminRole || !!rolePerms.canApproveEquipmentRequests;
+  const erCanApprove2 = isAdminRole || !!rolePerms.canApproveEquipmentRequestsFinal;
+  const erCanSeeAll =
+    isAdminRole || erCanApprove1 || erCanApprove2 || !!rolePerms.canManageFleet || !!rolePerms.canManageInventory;
+  const erAvailable = erCanRequest || erCanSeeAll;
+  const buildEquipmentRequestsPanel = (opts?: { projectId?: string; startWithForm?: boolean }) =>
+    companyId && profile?.id && erAvailable ? (
+      <EquipmentRequestsPanel
+        labels={t as Record<string, string>}
+        companyId={companyId}
+        currentUserId={profile.id}
+        canRequest={erCanRequest}
+        canApproveStep1={erCanApprove1}
+        canApproveStep2={erCanApprove2}
+        canSeeAll={erCanSeeAll}
+        canManage={isAdminRole || !!rolePerms.canManageFleet || !!rolePerms.canManageInventory}
+        canConfigure={isAdminRole || !!rolePerms.canManageEmployees}
+        projects={projects.filter((p) => !p.archived).map((p) => ({ id: p.id, name: p.name }))}
+        suppliers={suppliers.map((sp) => ({ id: sp.id, name: sp.name, phone: sp.phone, email: sp.email }))}
+        defaultProjectId={opts?.projectId}
+        startWithForm={opts?.startWithForm}
+        dateLocale={dateLocaleBcp47}
+        onToast={(type, msg) => showToast(type, msg)}
+      />
+    ) : undefined;
+
   const buildInspectionsPanel = (onlyProjectId?: string | null) =>
                   companyId && (rolePerms.canPerformInspections || rolePerms.canViewInspections || rolePerms.canManageInspectionTemplates) ? (
                     <InspectionsPanel
@@ -8066,6 +8100,7 @@ export default function Home() {
                 syncError={logisticsSync.status === "error" ? logisticsSync.lastError : null}
                 moduleTitle={inspectionsOnlyNav ? labels.warehouse : undefined}
                 inspectionsPanel={buildInspectionsPanel()}
+                equipmentRequestsPanel={buildEquipmentRequestsPanel()}
                 onInspectItem={
                   rolePerms.canPerformInspections
                     ? (ref) => {
@@ -8627,6 +8662,9 @@ export default function Home() {
                 }}
                 onOpenResourceRequest={
                   canRequestMaterials ? (projectId) => setRequestModalProjectId(projectId) : undefined
+                }
+                onOpenEquipmentRequest={
+                  erCanRequest && companyId ? (projectId) => setEquipmentModalProjectId(projectId) : undefined
                 }
                 resourceRequests={resourceRequests}
                 onConfirmReception={handleConfirmReception}
@@ -9591,6 +9629,25 @@ export default function Home() {
             </>
             )}
 
+            {equipmentModalProjectId && (
+              <div className="fixed inset-0 z-50 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+                <div className="w-full sm:max-w-2xl rounded-t-2xl sm:rounded-2xl bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-700 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+                  <div className="p-3 border-b border-zinc-200 dark:border-slate-700 flex items-center justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setEquipmentModalProjectId(null)}
+                      className="min-h-[44px] min-w-[44px] rounded-lg text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-slate-800"
+                      aria-label={(t as Record<string, string>).close ?? "Cerrar"}
+                    >
+                      ✕
+                    </button>
+                  </div>
+                  <div className="p-4 overflow-y-auto">
+                    {buildEquipmentRequestsPanel({ projectId: equipmentModalProjectId, startWithForm: true })}
+                  </div>
+                </div>
+              </div>
+            )}
             {requestModalProjectId && (
               <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
                 <div className="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-zinc-200 dark:border-slate-700 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">

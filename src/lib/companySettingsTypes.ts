@@ -6,7 +6,34 @@ export type CompanySettingsJson = {
   dashboardWidgets?: string[];
   /** Pre-nómina: horas extra y vacaciones (el proveedor de nómina hace el resto). */
   prePayroll?: PrePayrollSettings;
+  /** Reservas de vehículos y equipos: pasos de aprobación y qué se puede reservar. */
+  equipmentRequests?: EquipmentRequestSettings;
 };
+
+export type EquipmentRequestSettings = {
+  /** 0 = se aceptan solas, 1 = una aprobación, 2 = dos aprobaciones seguidas. */
+  approvalSteps: 0 | 1 | 2;
+  allowVehicles: boolean;
+  allowTools: boolean;
+};
+
+export const DEFAULT_EQUIPMENT_REQUEST_SETTINGS: EquipmentRequestSettings = {
+  approvalSteps: 1,
+  allowVehicles: true,
+  allowTools: true,
+};
+
+export function normalizeEquipmentRequestSettings(raw: unknown): EquipmentRequestSettings | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const o = raw as Record<string, unknown>;
+  const n = Number(o.approvalSteps);
+  const steps = (Number.isFinite(n) ? Math.min(2, Math.max(0, Math.round(n))) : 1) as 0 | 1 | 2;
+  return {
+    approvalSteps: steps,
+    allowVehicles: typeof o.allowVehicles === "boolean" ? o.allowVehicles : true,
+    allowTools: typeof o.allowTools === "boolean" ? o.allowTools : true,
+  };
+}
 
 export type PrePayrollSettings = {
   weeklyOtThreshold: number;
@@ -55,5 +82,7 @@ export function normalizeCompanySettings(raw: unknown): CompanySettingsJson {
   }
   const pp = normalizePrePayrollSettings(o.prePayroll);
   if (pp) out.prePayroll = pp;
+  const er = normalizeEquipmentRequestSettings(o.equipmentRequests);
+  if (er) out.equipmentRequests = er;
   return out;
 }

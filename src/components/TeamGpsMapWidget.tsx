@@ -5,6 +5,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { Car, MapPin } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { fetchCarriedToday } from "@/lib/equipmentRequests";
 import {
   dateLocaleForUser,
   formatDateTime,
@@ -39,6 +40,8 @@ type MarkerModel = {
   lastRecordedAt: string;
   vehiclePlate?: string | null;
   hasVehicle?: boolean;
+  /** Herramientas o maquinaria reservadas que lleva hoy. */
+  carriedTools?: string[];
 };
 
 type RouteLine = {
@@ -172,6 +175,9 @@ export function TeamGpsMapWidget({
         pointsByEntry.set(r.entry_id, a);
       }
 
+      // Lo que cada persona tiene reservado hoy (vehículo y equipos): el seguimiento es de la persona.
+      const carried = await fetchCarriedToday(ymd);
+
       const nextMarkers: MarkerModel[] = [];
       const pointsByUser = new Map<string, { at: string; lat: number; lng: number }[]>();
       for (const e of list) {
@@ -186,7 +192,8 @@ export function TeamGpsMapWidget({
         const last = allPoints[allPoints.length - 1]!;
         const pid = e.project_id != null ? String(e.project_id) : "";
         const projectLabel = pid ? projectNameById[pid] ?? pid : "—";
-        const plate = vehiclePlateByUserId?.[e.user_id]?.trim() || null;
+        const booked = carried[e.user_id];
+        const plate = booked?.vehicle?.trim() || vehiclePlateByUserId?.[e.user_id]?.trim() || null;
         nextMarkers.push({
           entryId: e.id,
           userId: e.user_id,
@@ -197,6 +204,7 @@ export function TeamGpsMapWidget({
           lastRecordedAt: last.at,
           vehiclePlate: plate,
           hasVehicle: !!plate,
+          carriedTools: booked?.tools ?? [],
         });
         if (showRoute) {
           const pu = pointsByUser.get(e.user_id) ?? [];
@@ -296,12 +304,17 @@ export function TeamGpsMapWidget({
       const vehLine = m.vehiclePlate && vehLbl
         ? `<div><span class="opacity-70">${escapeHtml(vehLbl)}:</span> ${escapeHtml(m.vehiclePlate)}</div>`
         : "";
+      const toolsLbl = labels.er_map_equipment ?? "Equipo";
+      const toolsLine = m.carriedTools && m.carriedTools.length > 0
+        ? `<div><span class="opacity-70">${escapeHtml(toolsLbl)}:</span> ${escapeHtml(m.carriedTools.join(", "))}</div>`
+        : "";
       mk.bindPopup(
         `<div class="text-sm space-y-1 min-w-[200px]">
           <div class="font-semibold">${escapeHtml(m.name)}</div>
           <div><span class="opacity-70">${escapeHtml(projectLbl)}:</span> ${escapeHtml(m.projectLabel)}</div>
           <div><span class="opacity-70">${escapeHtml(lastPosLbl)}:</span> ${escapeHtml(lastPos)}</div>
           ${vehLine}
+          ${toolsLine}
         </div>`
       );
       mk.addTo(group);

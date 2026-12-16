@@ -98,6 +98,9 @@ export interface RolePermissions {
   canHelpWithTools: boolean;
   /** Encargado de obra: pedir material al taller ("tráeme 3 hojas de plywood"). */
   canRequestMaterials: boolean;
+  canRequestEquipment: boolean;
+  canApproveEquipmentRequests: boolean;
+  canApproveEquipmentRequestsFinal: boolean;
 
   // ─── Seguridad ──────────────────────────────────────────
   canViewSecurity: boolean;
@@ -229,6 +232,9 @@ export const ROLE_PERMISSION_KEYS: (keyof RolePermissions)[] = [
   "canControlSiteTools",
   "canHelpWithTools",
   "canRequestMaterials",
+  "canRequestEquipment",
+  "canApproveEquipmentRequests",
+  "canApproveEquipmentRequestsFinal",
   "canViewSecurity",
   "canManageHazards",
   "canViewHazards",
@@ -363,6 +369,9 @@ export const ROLE_PERMISSION_GROUPS: {
       "canControlSiteTools",
       "canHelpWithTools",
       "canRequestMaterials",
+      "canRequestEquipment",
+      "canApproveEquipmentRequests",
+      "canApproveEquipmentRequestsFinal",
     ],
   },
   {
@@ -481,6 +490,9 @@ export const ROLE_PERMISSION_LABELS: Record<keyof RolePermissions, string> = {
   canControlSiteTools: "Controlar herramientas en sus obras (entregar, recibir, averías)",
   canHelpWithTools: "Ayudar con herramientas (escanear, llevar/devolver, reportar avería)",
   canRequestMaterials: "Pedir material al taller desde la obra",
+  canRequestEquipment: "Reservar vehículos y equipos libres",
+  canApproveEquipmentRequests: "Aprobar reservas de vehículos y equipos (paso 1)",
+  canApproveEquipmentRequestsFinal: "Aprobar reservas de vehículos y equipos (paso 2)",
   canViewSecurity: "Ver seguridad",
   canManageHazards: "Gestionar riesgos",
   canViewHazards: "Ver riesgos",

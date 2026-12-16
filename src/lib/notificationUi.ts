@@ -31,6 +31,14 @@ export function notificationDisplayTitle(type: string, storedTitle: string, tl: 
     vacation_approved: tl.notif_vacation_approved_title ?? tl.vacations_approved ?? storedTitle,
     vacation_rejected: tl.notif_vacation_rejected_title ?? storedTitle,
   };
+  // Reservas de vehículos y equipos: «Reserva aprobada: Camioneta Ford» en el idioma de quien lo lee.
+  const erKey: Record<string, string> = {
+    equipment_request_new: "notif_er_new_title",
+    equipment_request_approved: "notif_er_approved_title",
+    equipment_request_rejected: "notif_er_rejected_title",
+    equipment_request_booked: "notif_er_booked_title",
+  };
+  if (erKey[type] && tl[erKey[type]]) return tl[erKey[type]].replace(/\{asset\}/g, storedTitle ?? "");
   return map[type] ?? storedTitle ?? "";
 }
 
