@@ -19,6 +19,8 @@ test.describe("capturas demo", () => {
     };
     await page.goto("/");
     await expect(page.locator('a[href="/logout"]').first()).toBeVisible({ timeout: 30_000 });
+    const cookies = page.getByRole("button", { name: /Solo necesarias|Only necessary/i }).first();
+    if (await cookies.isVisible().catch(() => false)) await cookies.click();
     await shot("01-central");
 
     await openMenu(page);

@@ -6325,6 +6325,12 @@ export default function Home() {
     assignedEmployeeIds: p.assignedEmployeeIds,
     supervisorName: undefined,
     safetyRequirements: p.safetyRequirements,
+    // Sin esto el mapa de obras salía vacío y las obras archivadas seguían en la lista.
+    projectCode: p.projectCode,
+    locationLat: p.locationLat,
+    locationLng: p.locationLng,
+    archived: p.archived,
+    lifecycleStatus: p.lifecycleStatus,
   }));
 
   const projectNameByIdForGps = useMemo(() => {
