@@ -42,6 +42,8 @@ jobs:
           git rm -rf . >/dev/null 2>&1 || true
           find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           cp -r /tmp/cap/. .
+          # Esta rama solo guarda imágenes: que Vercel no intente publicarla.
+          echo '{"git":{"deploymentEnabled":false}}' > vercel.json
           git add -A
           git commit -m "Capturas demo ${{ github.run_id }}" || exit 0
           git push -f origin capturas
