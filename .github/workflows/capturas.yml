@@ -3,6 +3,9 @@ name: Capturas demo
 on:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   capturas:
     name: Capturas de la empresa demo
@@ -29,3 +32,16 @@ jobs:
           name: capturas-demo
           path: test-results
           retention-days: 7
+      - name: Guardar capturas en la rama «capturas»
+        if: always()
+        run: |
+          mkdir -p /tmp/cap && cp -r test-results/capturas/* /tmp/cap/ 2>/dev/null || true
+          git config user.name "capturas-bot"
+          git config user.email "noreply@machin.pro"
+          git checkout --orphan capturas
+          git rm -rf . >/dev/null 2>&1 || true
+          rm -rf ./* .[!.]* 2>/dev/null || true
+          cp -r /tmp/cap/. .
+          git add -A
+          git commit -m "Capturas demo ${{ github.run_id }}" || exit 0
+          git push -f origin capturas
