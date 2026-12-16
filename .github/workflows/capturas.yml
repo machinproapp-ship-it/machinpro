@@ -40,7 +40,7 @@ jobs:
           git config user.email "noreply@machin.pro"
           git checkout --orphan capturas
           git rm -rf . >/dev/null 2>&1 || true
-          rm -rf ./* .[!.]* 2>/dev/null || true
+          find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           cp -r /tmp/cap/. .
           git add -A
           git commit -m "Capturas demo ${{ github.run_id }}" || exit 0
