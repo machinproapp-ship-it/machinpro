@@ -15,7 +15,7 @@ test.describe("capturas demo", () => {
     const dir = `test-results/capturas/${info.project.name}`;
     const shot = async (name: string) => {
       await page.waitForTimeout(2500);
-      await page.screenshot({ path: `${dir}/${name}.png`, fullPage: false });
+      await page.screenshot({ path: `${dir}/${name}.png`, fullPage: name.includes("galeria") });
     };
     await page.goto("/");
     await expect(page.locator('a[href="/logout"]').first()).toBeVisible({ timeout: 30_000 });
