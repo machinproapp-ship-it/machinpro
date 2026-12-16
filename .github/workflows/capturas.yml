@@ -1,0 +1,31 @@
+name: Capturas demo
+
+on:
+  workflow_dispatch:
+
+jobs:
+  capturas:
+    name: Capturas de la empresa demo
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test tests/e2e/auth.setup.ts tests/e2e/capturas.spec.ts --project=sesiones --project=escritorio --project=movil
+        continue-on-error: true
+        env:
+          CAPTURAS: "1"
+          E2E_WORKER_EMAIL: ${{ secrets.E2E_WORKER_EMAIL }}
+          E2E_WORKER_PASSWORD: ${{ secrets.E2E_WORKER_PASSWORD }}
+          E2E_ADMIN_EMAIL: ${{ secrets.E2E_ADMIN_EMAIL }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capturas-demo
+          path: test-results
+          retention-days: 7

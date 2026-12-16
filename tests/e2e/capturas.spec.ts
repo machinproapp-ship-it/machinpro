@@ -1,0 +1,62 @@
+import { expect, test } from "@playwright/test";
+import { STATE, creds, navItem, openMenu } from "./helpers";
+
+/**
+ * Capturas de la empresa de demostración (solo a mano: workflow «Capturas demo», CAPTURAS=1).
+ * Sirven para comprobar que las pantallas que se enseñan en demos y vídeos se ven bien.
+ */
+test.describe("capturas demo", () => {
+  test.skip(process.env.CAPTURAS !== "1", "Solo con CAPTURAS=1");
+  test.skip(!creds.admin.email || !creds.admin.password, "Faltan credenciales de admin");
+  test.use({ storageState: STATE.admin });
+
+  test("pantallas de la demo", async ({ page }, info) => {
+    test.setTimeout(180_000);
+    const dir = `test-results/capturas/${info.project.name}`;
+    const shot = async (name: string) => {
+      await page.waitForTimeout(2500);
+      await page.screenshot({ path: `${dir}/${name}.png`, fullPage: false });
+    };
+    await page.goto("/");
+    await expect(page.locator('a[href="/logout"]').first()).toBeVisible({ timeout: 30_000 });
+    await shot("01-central");
+
+    await openMenu(page);
+    await navItem(page, "operations-nav-item").first().click();
+    await shot("02-obras");
+    const mapToggle = page.getByRole("button", { name: /^Mapa$|^Map$|Ver mapa|Vista de mapa/i }).first();
+    if (await mapToggle.count()) {
+      await mapToggle.click();
+      await shot("03-mapa-obras");
+      const listToggle = page.getByRole("button", { name: /^Lista$|^List$|Ver lista|Cuadrícula|Grid/i }).first();
+      if (await listToggle.count()) await listToggle.click();
+    }
+    await page.getByText("Edificio de oficinas — Centro Ottawa").first().click();
+    await shot("04-obra");
+    for (const [name, rx] of [
+      ["05-obra-mapa", /^Mapa$|^Map$/i],
+      ["06-obra-galeria", /Galería|Gallery/i],
+      ["07-obra-planos", /Planos|Blueprints/i],
+      ["08-obra-inventario", /Inventario|Inventory/i],
+    ] as const) {
+      const tab = page.getByRole("button", { name: rx }).first();
+      if (await tab.count()) {
+        await tab.click();
+        await shot(name);
+      }
+    }
+
+    await openMenu(page);
+    await navItem(page, "logistics-nav-item").first().click();
+    await shot("09-logistica");
+    const res = page.getByRole("button", { name: /Reservas|Bookings/i }).first();
+    if (await res.count()) {
+      await res.click();
+      await shot("10-reservas");
+    }
+
+    await openMenu(page);
+    await navItem(page, "schedule-nav-item").first().click();
+    await shot("11-horario");
+  });
+});
