@@ -1120,6 +1120,8 @@ export default {
   dashboard_quick_employee: "New employee",
   dashboard_quick_rfi: "New RFI",
   dashboard_quick_subcontractor: "New subcontractor",
+  audit_action_timesheet_approved: "approved a timesheet",
+  audit_action_timesheet_rejected: "rejected a timesheet",
   audit_action_photo_approved: "approved a photo",
   audit_action_photo_rejected: "rejected a photo",
   audit_action_photo_uploaded: "uploaded a site photo",

@@ -76,6 +76,22 @@ test.describe("capturas demo", () => {
       const reg = page.getByRole("button", { name: /Registro de jornada|Working time record/i }).first();
       if (await reg.count()) await reg.click();
       await shot("12-registro-jornada");
+
+      // Aprobar una hoja y comprobar que sigue aprobada tras recargar (se guarda en la base de datos).
+      const cards = page.locator('div[role="button"]').filter({ hasText: /Horas regulares|Regular hours/i });
+      if (await cards.count()) {
+        const title = (await cards.first().locator("p").first().innerText()).trim();
+        await cards.first().click();
+        await shot("13-hoja-abierta");
+        const approve = page.getByRole("button", { name: /^(Aprobar horas|Approve hours)$/i });
+        if (await approve.isEnabled()) await approve.click();
+        await page.reload();
+        await openMenu(page);
+        await navItem(page, "schedule-nav-item").first().click();
+        await page.locator("button, [role=tab]").filter({ hasText: /^\s*(Hojas de horas|Timesheets)/ }).first().click();
+        await expect(cards.filter({ hasText: title }).first()).toContainText(/Aprobad|Approved/i, { timeout: 20_000 });
+        await shot("14-hoja-aprobada");
+      }
     }
   });
 });

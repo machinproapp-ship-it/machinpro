@@ -55,6 +55,7 @@ import {
   type ResourceRequest,
   type ResourceRequestStatus,
 } from "@/lib/resourceRequests";
+import { mergeClockEntries } from "@/lib/mergeClockEntries";
 import { deleteSupplierDb, fetchSuppliers, saveSupplierDb } from "@/lib/suppliersDb";
 import { resolveInventoryQrScan } from "@/lib/inventoryQrResolve";
 import { permissionsToModule, type ModulePermissions } from "@/lib/modulePermissions";
@@ -1898,16 +1899,10 @@ export default function Home() {
   const [binders, setBinders] = useState<Binder[]>(INITIAL_BINDERS);
   const [binderDocuments, setBinderDocuments] = useState<BinderDocument[]>([]);
 
-  const displayClockEntries = useMemo(() => {
-    const map = new Map<string, ClockEntry>();
-    for (const c of clockEntries) {
-      map.set(`${c.employeeId}|${c.date}`, c);
-    }
-    for (const d of dbClockEntries) {
-      map.set(`${d.employeeId}|${d.date}`, d);
-    }
-    return Array.from(map.values());
-  }, [dbClockEntries, clockEntries]);
+  const displayClockEntries = useMemo(
+    () => mergeClockEntries(dbClockEntries, clockEntries),
+    [dbClockEntries, clockEntries]
+  );
 
   const laborCostingRateByUserId = useMemo(() => buildLaborRateByUserId(employees), [employees]);
   const laborCostingEnabled = useMemo(() => companyHasConfiguredLaborRates(employees), [employees]);
@@ -3337,7 +3332,7 @@ export default function Home() {
               .select("id, user_id, project_id, clock_in_at, clock_out_at, status")
               .eq("company_id", cid)
               .order("clock_in_at", { ascending: false })
-              .limit(100),
+              .limit(1000),
             supabase
               .from("clock_entries")
               .select("id, employee_id, project_id, date, clock_in, clock_out")
@@ -9279,6 +9274,16 @@ export default function Home() {
                 employeeLaborRatesByEmployeeId={employeeLaborRateLookup}
                 canViewPayroll={!!rolePerms.canViewPayroll}
                 canManagePayroll={!!rolePerms.canManagePayroll}
+                canViewTeamTimesheets={
+                  !!(
+                    rolePerms.canManageTimesheets ||
+                    rolePerms.canManagePayroll ||
+                    rolePerms.canViewPayroll ||
+                    rolePerms.canExportPayroll ||
+                    rolePerms.canCreateShifts
+                  )
+                }
+                canApproveTimesheets={!!(rolePerms.canManageTimesheets || rolePerms.canManagePayroll)}
                 canExportPayroll={!!rolePerms.canExportPayroll}
                 companyCountryForPayroll={companyCountry ?? "CA"}
                 productionReports={productionReports}

@@ -50,6 +50,16 @@ import { jsPDF } from "jspdf";
 import { PayrollSchedulePanel } from "@/components/PayrollSchedulePanel";
 import { ProductionPayrollSchedulePanel } from "@/components/ProductionPayrollSchedulePanel";
 import { WorkdayRecordPanel } from "@/components/WorkdayRecordPanel";
+import {
+  fetchTimesheetReviews,
+  reviewTimesheet,
+  saveTimesheetNote,
+  submitTimesheet,
+  timesheetKey,
+  timesheetUserId,
+  type TimesheetFlow,
+  type TimesheetReview,
+} from "@/lib/timesheetReviews";
 import type { ClockEntryForSchedule } from "@/types/homePage";
 import type { ProductionReport } from "@/lib/productionCatalog";
 
@@ -442,6 +452,9 @@ export interface ScheduleModuleProps {
   employeeLaborRatesByEmployeeId?: Record<string, number>;
   canViewPayroll?: boolean;
   canManagePayroll?: boolean;
+  /** Ver las hojas de horas de todo el equipo (si no, solo las propias). */
+  canViewTeamTimesheets?: boolean;
+  canApproveTimesheets?: boolean;
   canExportPayroll?: boolean;
   companyCountryForPayroll?: string;
   productionReports?: ProductionReport[];
@@ -820,6 +833,9 @@ function TimesheetsView({
   weeklyRegularCap = 40,
   timesheetCompanyId = "",
   timesheetAuthToken = null as string | null,
+  canApprove = false,
+  currentUserProfileId = "",
+  userToEmployee = {},
 }: {
   clockEntries: ClockEntryForSchedule[];
   employees: SchedEmployee[];
@@ -839,6 +855,9 @@ function TimesheetsView({
   weeklyRegularCap?: number;
   timesheetCompanyId?: string;
   timesheetAuthToken?: string | null;
+  canApprove?: boolean;
+  currentUserProfileId?: string;
+  userToEmployee?: Record<string, string>;
 }) {
   const { showToast } = useToast();
   const tz = sheetTz ?? resolveUserTimezone(null);
@@ -878,11 +897,10 @@ function TimesheetsView({
   const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>("");
   const [selectedProjectId, setSelectedProjectId] = useState<string>("");
   const [selectedSheetId, setSelectedSheetId] = useState<string | null>(null);
-  type TsFlow = "draft" | "submitted" | "approved" | "rejected";
-  const tsStatusKey = `machinpro_timesheet_flow_${companyIdFallback || "local"}`;
-  const tsNotesKey = `machinpro_timesheet_daynotes_${companyIdFallback || "local"}`;
-  const [sheetStatus, setSheetStatus] = useState<Record<string, { status: TsFlow; notes?: string }>>({});
+  type TsFlow = TimesheetFlow;
+  const [sheetStatus, setSheetStatus] = useState<Record<string, TimesheetReview>>({});
   const [dayNotes, setDayNotes] = useState<Record<string, string>>({});
+  const [reviewSaving, setReviewSaving] = useState(false);
   const [notesDraft, setNotesDraft] = useState("");
 
   type ProdApiRow = {
@@ -922,57 +940,66 @@ function TimesheetsView({
     };
   }, [timesheetCompanyId, timesheetAuthToken, exportFrom, exportTo]);
 
+  const sheetUserId = useCallback(
+    (employeeId: string) => timesheetUserId(employeeId, userToEmployee),
+    [userToEmployee]
+  );
+  const isMine = useCallback(
+    (employeeId: string) =>
+      (!!currentUserProfileId && sheetUserId(employeeId) === currentUserProfileId) ||
+      (!!currentUserEmployeeId && employeeId === currentUserEmployeeId),
+    [sheetUserId, currentUserProfileId, currentUserEmployeeId]
+  );
+  const reviewOf = (sheet: { employeeId: string; weekStart: string }) =>
+    sheetStatus[timesheetKey(sheetUserId(sheet.employeeId), sheet.weekStart)];
+  const noteOf = (employeeId: string, ymd: string) => dayNotes[timesheetKey(sheetUserId(employeeId), ymd)] ?? "";
+
+  const tsFromYmd = getWeekStart(minYmdForTimesheetPeriod(periodType));
+  const reloadReviews = useCallback(async () => {
+    const cid = companyIdFallback.trim();
+    if (!cid) return;
+    const { reviews, notes } = await fetchTimesheetReviews(cid, tsFromYmd);
+    setSheetStatus(reviews);
+    setDayNotes(notes);
+  }, [companyIdFallback, tsFromYmd]);
+
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    try {
-      const raw = localStorage.getItem(tsStatusKey);
-      if (raw) setSheetStatus(JSON.parse(raw) as Record<string, { status: TsFlow; notes?: string }>);
-    } catch {
-      /* ignore */
-    }
-    try {
-      const rawN = localStorage.getItem(tsNotesKey);
-      if (rawN) setDayNotes(JSON.parse(rawN) as Record<string, string>);
-    } catch {
-      /* ignore */
-    }
-  }, [tsStatusKey, tsNotesKey]);
+    let cancelled = false;
+    const cid = companyIdFallback.trim();
+    if (!cid) return;
+    fetchTimesheetReviews(cid, tsFromYmd)
+      .then(({ reviews, notes }) => {
+        if (cancelled) return;
+        setSheetStatus(reviews);
+        setDayNotes(notes);
+      })
+      .catch((e) => console.error("[timesheets] load", e));
+    return () => {
+      cancelled = true;
+    };
+  }, [companyIdFallback, tsFromYmd]);
 
-  const persistSheetStatus = useCallback(
-    (
-      updater: (
-        prev: Record<string, { status: TsFlow; notes?: string }>
-      ) => Record<string, { status: TsFlow; notes?: string }>
-    ) => {
-      setSheetStatus((prev) => {
-        const next = updater(prev);
-        try {
-          localStorage.setItem(tsStatusKey, JSON.stringify(next));
-        } catch {
-          /* ignore */
-        }
-        return next;
-      });
-    },
-    [tsStatusKey]
-  );
-
-  const persistDayNotes = useCallback(
-    (next: Record<string, string>) => {
-      setDayNotes(next);
-      try {
-        localStorage.setItem(tsNotesKey, JSON.stringify(next));
-      } catch {
-        /* ignore */
-      }
-    },
-    [tsNotesKey]
-  );
+  /** Guarda en el servidor y solo entonces cambia la pantalla. */
+  const runReview = async (save: () => Promise<void>, okMessage: string) => {
+    if (reviewSaving) return;
+    setReviewSaving(true);
+    try {
+      await save();
+      setSelectedSheetId(null);
+      showToast("success", okMessage);
+      await reloadReviews().catch((e) => console.error("[timesheets] reload", e));
+    } catch (e) {
+      console.error("[timesheets] save", e);
+      showToast("error", lx.toast_error ?? "Error");
+    } finally {
+      setReviewSaving(false);
+    }
+  };
 
   const filteredClockForTs = useMemo(() => {
     let list = clockEntries.filter((e) => e.clockOut);
-    if (!viewAll && currentUserEmployeeId) {
-      list = list.filter((e) => e.employeeId === currentUserEmployeeId);
+    if (!viewAll) {
+      list = list.filter((e) => isMine(e.employeeId));
     }
     if (selectedEmployeeId) {
       list = list.filter((e) => e.employeeId === selectedEmployeeId);
@@ -981,7 +1008,7 @@ function TimesheetsView({
       list = list.filter((e) => e.projectId === selectedProjectId);
     }
     return list;
-  }, [clockEntries, viewAll, currentUserEmployeeId, selectedEmployeeId, selectedProjectId]);
+  }, [clockEntries, viewAll, isMine, selectedEmployeeId, selectedProjectId]);
 
   const minDisplayYmd = useMemo(() => minYmdForTimesheetPeriod(periodType), [periodType]);
 
@@ -1133,7 +1160,7 @@ function TimesheetsView({
     return Math.round(s * 100) / 100;
   }, [selectedSheet, selectedIsProduction, prodRows]);
   const effectiveStatus = (sheet: TimeSheetForSchedule): TsFlow => {
-    const s = sheetStatus[sheet.id]?.status;
+    const s = reviewOf(sheet)?.status;
     if (s) return s;
     if (sheet.status === "approved") return "approved";
     if (sheet.status === "rejected") return "rejected";
@@ -1540,13 +1567,13 @@ function TimesheetsView({
                     tabIndex={0}
                     onClick={() => {
                       setSelectedSheetId(sheet.id);
-                      setNotesDraft(sheetStatus[sheet.id]?.notes ?? "");
+                      setNotesDraft(reviewOf(sheet)?.notes ?? "");
                     }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault();
                         setSelectedSheetId(sheet.id);
-                        setNotesDraft(sheetStatus[sheet.id]?.notes ?? "");
+                        setNotesDraft(reviewOf(sheet)?.notes ?? "");
                       }
                     }}
                     className="cursor-pointer border-b border-zinc-100 hover:bg-zinc-50 dark:border-slate-800 dark:hover:bg-slate-800/60"
@@ -1614,12 +1641,12 @@ function TimesheetsView({
                 tabIndex={0}
                 onClick={() => {
                   setSelectedSheetId(sheet.id);
-                  setNotesDraft(sheetStatus[sheet.id]?.notes ?? "");
+                  setNotesDraft(reviewOf(sheet)?.notes ?? "");
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     setSelectedSheetId(sheet.id);
-                    setNotesDraft(sheetStatus[sheet.id]?.notes ?? "");
+                    setNotesDraft(reviewOf(sheet)?.notes ?? "");
                   }
                 }}
                 className="rounded-xl border border-zinc-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 shadow-sm transition-shadow hover:shadow-md cursor-pointer"
@@ -1804,26 +1831,50 @@ function TimesheetsView({
                 </tbody>
               </table>
             </div>
-            {!viewAll &&
-            currentUserEmployeeId &&
-            selectedSheet.employeeId === currentUserEmployeeId &&
-            effectiveStatus(selectedSheet) === "draft" ? (
-              <div className="mt-4 space-y-3 sm:hidden">
-                {selectedSheet.entries.map((ent) => (
-                  <label key={`notes-${ent.id}`} className="block text-xs text-zinc-500">
-                    {lx.timesheet_day_notes ?? "Day notes"} ({ent.date})
-                    <textarea
-                      value={dayNotes[`${selectedSheet.employeeId}|${ent.date}`] ?? ""}
-                      onChange={(e) => {
-                        const k = `${selectedSheet.employeeId}|${ent.date}`;
-                        persistDayNotes({ ...dayNotes, [k]: e.target.value });
-                      }}
-                      rows={2}
-                      className="mt-1 w-full min-h-[44px] rounded border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-600 dark:bg-slate-800"
-                    />
-                  </label>
-                ))}
+            {isMine(selectedSheet.employeeId) && effectiveStatus(selectedSheet) !== "approved" ? (
+              <div className="mt-4 space-y-3">
+                {[...new Set(selectedSheet.entries.map((ent) => ent.date))].map((ymd) => {
+                  const k = timesheetKey(sheetUserId(selectedSheet.employeeId), ymd);
+                  return (
+                    <label key={`notes-${k}`} className="block text-xs text-zinc-500 dark:text-zinc-400">
+                      {lx.timesheet_day_notes ?? "Day notes"} ({ymd})
+                      <textarea
+                        key={`${k}-${dayNotes[k] ?? ""}`}
+                        defaultValue={dayNotes[k] ?? ""}
+                        maxLength={2000}
+                        onBlur={(e) => {
+                          const v = e.target.value.trim();
+                          if (v === (dayNotes[k] ?? "")) return;
+                          saveTimesheetNote(ymd, v)
+                            .then(() => setDayNotes((prev) => ({ ...prev, [k]: v })))
+                            .catch((err) => {
+                              console.error("[timesheets] note", err);
+                              showToast("error", lx.toast_error ?? "Error");
+                            });
+                        }}
+                        rows={2}
+                        className="mt-1 w-full min-h-[44px] rounded border border-zinc-300 bg-white px-2 py-1 text-sm text-zinc-900 dark:border-zinc-600 dark:bg-slate-800 dark:text-zinc-100"
+                      />
+                    </label>
+                  );
+                })}
               </div>
+            ) : (
+              [...new Set(selectedSheet.entries.map((ent) => ent.date))]
+                .filter((ymd) => noteOf(selectedSheet.employeeId, ymd))
+                .map((ymd) => (
+                  <p key={`note-${ymd}`} className="mt-2 whitespace-pre-wrap break-words text-sm text-zinc-700 dark:text-zinc-300">
+                    <span className="text-xs text-zinc-500 dark:text-zinc-400">
+                      {lx.timesheet_day_notes ?? "Day notes"} ({ymd}):{" "}
+                    </span>
+                    {noteOf(selectedSheet.employeeId, ymd)}
+                  </p>
+                ))
+            )}
+            {reviewOf(selectedSheet)?.notes ? (
+              <p className="mt-3 whitespace-pre-wrap break-words rounded-lg bg-zinc-100 px-3 py-2 text-sm text-zinc-800 dark:bg-slate-800 dark:text-zinc-200">
+                <span className="font-medium">{lx.vacation_comment ?? "Comment"}:</span> {reviewOf(selectedSheet)?.notes}
+              </p>
             ) : null}
             <p className="mt-3 text-sm font-semibold text-zinc-900 dark:text-white">
               Total: {selectedSheet.totalHours.toFixed(1)}h ({labels.regularHours ?? "Reg."}:{" "}
@@ -1868,7 +1919,7 @@ function TimesheetsView({
                         dateYmd: ent.date,
                         project: ent.projectName ?? "—",
                         hours: ent.hoursWorked,
-                        note: dayNotes[`${selectedSheet.employeeId}|${ent.date}`] ?? "",
+                        note: noteOf(selectedSheet.employeeId, ent.date),
                       })),
                       byProject,
                       totalHours: selectedSheet.totalHours,
@@ -1912,28 +1963,22 @@ function TimesheetsView({
                 {lx.timesheet_export_individual ?? "PDF"}
               </button>
             </div>
-            {!viewAll &&
-            currentUserEmployeeId &&
-            selectedSheet.employeeId === currentUserEmployeeId &&
-            effectiveStatus(selectedSheet) === "draft" ? (
+            {isMine(selectedSheet.employeeId) &&
+            ["draft", "rejected"].includes(effectiveStatus(selectedSheet)) ? (
               <div className="mt-4">
                 <button
                   type="button"
-                  onClick={() => {
-                    persistSheetStatus((s) => ({
-                      ...s,
-                      [selectedSheet.id]: { status: "submitted", notes: s[selectedSheet.id]?.notes },
-                    }));
-                    setSelectedSheetId(null);
-                    showToast("success", lx.timesheet_submitted ?? "Submitted");
-                  }}
-                  className="w-full min-h-[44px] rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-500 sm:w-auto"
+                  disabled={reviewSaving}
+                  onClick={() =>
+                    void runReview(() => submitTimesheet(selectedSheet.weekStart), lx.timesheet_submitted ?? "Submitted")
+                  }
+                  className="w-full min-h-[44px] rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-500 disabled:opacity-60 sm:w-auto"
                 >
                   {lx.timesheet_submit ?? "Submit"}
                 </button>
               </div>
             ) : null}
-            {viewAll && effectiveStatus(selectedSheet) === "submitted" && (
+            {canApprove && sheetUserId(selectedSheet.employeeId) && (
               <div className="mt-4 space-y-3">
                 <label className="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
                   {lx.vacation_comment ?? "Notas"}
@@ -1947,35 +1992,39 @@ function TimesheetsView({
                 <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
                   <button
                     type="button"
-                    onClick={() => {
-                      persistSheetStatus((s) => ({
-                        ...s,
-                        [selectedSheet.id]: { status: "approved", notes: notesDraft },
-                      }));
-                      setSelectedSheetId(null);
-                      showToast(
-                        "success",
+                    disabled={reviewSaving || effectiveStatus(selectedSheet) === "approved"}
+                    onClick={() =>
+                      void runReview(
+                        () =>
+                          reviewTimesheet(
+                            sheetUserId(selectedSheet.employeeId) ?? "",
+                            selectedSheet.weekStart,
+                            "approved",
+                            notesDraft
+                          ),
                         lx.timesheet_approved_toast ?? labels.approved ?? "Approved"
-                      );
-                    }}
-                    className="min-h-[44px] w-full rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500 sm:w-auto"
+                      )
+                    }
+                    className="min-h-[44px] w-full rounded-lg bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-60 sm:w-auto"
                   >
                     {lx.timesheet_approve_hours ?? labels.approve ?? "Approve"}
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      persistSheetStatus((s) => ({
-                        ...s,
-                        [selectedSheet.id]: { status: "rejected", notes: notesDraft },
-                      }));
-                      setSelectedSheetId(null);
-                      showToast(
-                        "success",
+                    disabled={reviewSaving || effectiveStatus(selectedSheet) === "rejected"}
+                    onClick={() =>
+                      void runReview(
+                        () =>
+                          reviewTimesheet(
+                            sheetUserId(selectedSheet.employeeId) ?? "",
+                            selectedSheet.weekStart,
+                            "rejected",
+                            notesDraft
+                          ),
                         lx.timesheet_rejected_toast ?? labels.rejected ?? "Rejected"
-                      );
-                    }}
-                    className="min-h-[44px] w-full rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-500 sm:w-auto"
+                      )
+                    }
+                    className="min-h-[44px] w-full rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-500 disabled:opacity-60 sm:w-auto"
                   >
                     {lx.timesheet_reject_hours ?? labels.reject ?? "Reject"}
                   </button>
@@ -2049,6 +2098,8 @@ export default function ScheduleModule({
   employeeLaborRatesByEmployeeId = {},
   canViewPayroll = false,
   canManagePayroll = false,
+  canViewTeamTimesheets = false,
+  canApproveTimesheets = false,
   canExportPayroll = false,
   companyCountryForPayroll = "CA",
   productionReports = [],
@@ -4134,7 +4185,7 @@ export default function ScheduleModule({
         </>
       )}
 
-      {showTimesheetsTab && scheduleSubTab === "timesheets" && (canManagePayroll || canExportPayroll || viewAll) && (
+      {showTimesheetsTab && scheduleSubTab === "timesheets" && canViewTeamTimesheets && (
         <WorkdayRecordPanel
           labels={lx}
           companyId={companyId}
@@ -4150,7 +4201,10 @@ export default function ScheduleModule({
           employees={employees}
           projects={projects}
           currentUserEmployeeId={currentUserEmployeeId ?? undefined}
-          viewAll={viewAll}
+          viewAll={canViewTeamTimesheets}
+          canApprove={canApproveTimesheets}
+          currentUserProfileId={currentUserProfileId}
+          userToEmployee={profileToLegacyEmployeeId}
           labels={labels}
           employeeLabels={employeeLabels}
           companyName={companyName}
