@@ -73,15 +73,30 @@ export function SecurityOverviewPanel({
       setSwpPendingApprox(missing);
 
       const today = new Date();
+      const todayYmd = today.toISOString().slice(0, 10);
       const soon = new Date(today.getTime() + certExpirySoonDays * 86400000).toISOString().slice(0, 10);
+      // Los certificados de la ficha del empleado (los mismos que usa la vigilancia del Central).
+      const { data: profs } = await supabase
+        .from("user_profiles")
+        .select("certificates")
+        .eq("company_id", companyId)
+        .is("deleted_at", null);
+      let profileCerts = 0;
+      for (const p of (profs ?? []) as { certificates?: unknown }[]) {
+        if (!Array.isArray(p.certificates)) continue;
+        for (const c of p.certificates as { expiryDate?: unknown }[]) {
+          const d = typeof c?.expiryDate === "string" ? c.expiryDate.slice(0, 10) : "";
+          if (d && d >= todayYmd && d <= soon) profileCerts += 1;
+        }
+      }
       const { count } = await supabase
         .from("employee_documents")
         .select("id", { count: "exact", head: true })
         .eq("company_id", companyId)
         .not("expiry_date", "is", null)
         .lte("expiry_date", soon)
-        .gte("expiry_date", today.toISOString().slice(0, 10));
-      setCertsSoon(typeof count === "number" ? count : 0);
+        .gte("expiry_date", todayYmd);
+      setCertsSoon(profileCerts + (typeof count === "number" ? count : 0));
     } finally {
       setLoading(false);
     }

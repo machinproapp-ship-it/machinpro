@@ -36,7 +36,8 @@ export interface GlobalSearchModalProps {
 }
 
 function norm(s: string): string {
-  return s.trim().toLowerCase();
+  // Sin acentos: «Fernandez» encuentra «Fernández».
+  return s.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
 function matches(q: string, ...parts: (string | undefined | null)[]): boolean {

@@ -724,6 +724,25 @@ export function EmployeesModule({
     return roleMap[base] ?? base ?? lx.personnel ?? "";
   };
 
+  /** Nombre del rol tal como lo ve la empresa; un rol con el mismo nombre sale una sola vez en el filtro. */
+  const roleNameOf = useCallback(
+    (r: { role?: string | null; custom_role_id?: string | null }): string => {
+      const custom = r.custom_role_id ? customRoles.find((c) => c.id === r.custom_role_id)?.name : undefined;
+      const base = r.role ? (t as Record<string, string>)[r.role] ?? r.role : "";
+      return (custom ?? base).trim();
+    },
+    [customRoles, t]
+  );
+  const roleFilterOptions = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const n of [...customRoles.map((c) => c.name), ...rows.map((r) => roleNameOf(r))]) {
+      const name = (n ?? "").trim();
+      const key = name.toLowerCase();
+      if (name && !m.has(key)) m.set(key, name);
+    }
+    return [...m.entries()];
+  }, [customRoles, rows, roleNameOf]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return rows.filter((r) => {
@@ -731,18 +750,13 @@ export function EmployeesModule({
       const em = (r.email ?? "").toLowerCase();
       if (q && !label.includes(q) && !em.includes(q) && !r.id.toLowerCase().includes(q)) return false;
 
-      if (roleFilter !== "all") {
-        if (roleFilter.startsWith("custom:")) {
-          const rid = roleFilter.slice(7);
-          if ((r.custom_role_id ?? "") !== rid) return false;
-        } else if ((r.role ?? "") !== roleFilter) return false;
-      }
+      if (roleFilter !== "all" && roleNameOf(r).toLowerCase() !== roleFilter) return false;
 
       const st = r.profile_status ?? "active";
       if (statusFilter !== "all" && st !== statusFilter) return false;
       return true;
     });
-  }, [rows, search, roleFilter, statusFilter, t, currentUserProfileId]);
+  }, [rows, search, roleFilter, statusFilter, t, currentUserProfileId, roleNameOf]);
 
   const exportEmployeesCsv = useCallback(() => {
     const lx = t as Record<string, string>;
@@ -2819,13 +2833,9 @@ export function EmployeesModule({
           className="rounded-lg border border-zinc-300 dark:border-zinc-600 bg-white dark:bg-slate-800 px-2 py-2.5 text-sm min-h-[44px]"
         >
           <option value="all">{t.whFilterAll ?? ""}</option>
-          <option value="admin">{tl.admin ?? ""}</option>
-          <option value="supervisor">{tl.supervisor ?? ""}</option>
-          <option value="worker">{tl.worker ?? ""}</option>
-          <option value="logistic">{tl.logistic ?? ""}</option>
-          {customRoles.map((r) => (
-            <option key={r.id} value={`custom:${r.id}`}>
-              {r.name}
+          {roleFilterOptions.map(([key, name]) => (
+            <option key={key} value={key}>
+              {name}
             </option>
           ))}
         </select>

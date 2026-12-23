@@ -4026,13 +4026,12 @@ export default function Home() {
   const clearPendingOpenEmployee = useCallback(() => setPendingOpenEmployeeId(null), []);
   const clearPendingOpenBinderDocument = useCallback(() => setPendingOpenBinderDocumentId(null), []);
 
-  const criticalComplianceCount = useMemo(
-    () => complianceAlerts.filter((a) => a.severity !== "warning").length,
-    [complianceAlerts]
-  );
+  /** Mismo total que el widget «Vigilancia de cumplimiento» del Central (vencidos, críticos y avisos). */
+  const complianceAlertCount = complianceAlerts.length;
 
   const complianceExpiredCertCount = useMemo(
-    () => complianceAlerts.filter((a) => a.severity === "expired").length,
+    // Solo certificados del personal: las inspecciones de equipo pendientes no son certificados vencidos.
+    () => complianceAlerts.filter((a) => a.source === "employee" && a.severity === "expired").length,
     [complianceAlerts]
   );
 
@@ -7493,7 +7492,7 @@ export default function Home() {
                   <span className="hidden sm:block">{t.offline ?? "Sin conexión"}</span>
                 </div>
               )}
-              {!!rolePerms.canManageCompliance && criticalComplianceCount > 0 && (
+              {!!rolePerms.canManageCompliance && complianceAlertCount > 0 && (
                 <div className="relative" ref={complianceNotifRef}>
                   <button
                     type="button"
@@ -7504,7 +7503,7 @@ export default function Home() {
                   >
                     <ShieldAlert className="h-5 w-5 shrink-0" aria-hidden />
                     <span className="absolute -top-1 -right-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
-                      {criticalComplianceCount > 99 ? "99+" : criticalComplianceCount}
+                      {complianceAlertCount > 99 ? "99+" : complianceAlertCount}
                     </span>
                   </button>
                   {complianceNotifOpen && (
@@ -7516,14 +7515,13 @@ export default function Home() {
                         {(t as Record<string, string>).complianceWatchdog ?? ""}
                       </p>
                       <ul className="max-h-64 overflow-y-auto py-1">
-                        {complianceAlerts.filter((a) => a.severity !== "warning").length === 0 ? (
+                        {complianceAlertCount === 0 ? (
                           <li className="px-3 py-4 text-center text-sm text-zinc-500 dark:text-zinc-400">
                             {(t as Record<string, string>).noNotifications ?? ""}
                           </li>
                         ) : (
                           complianceAlerts
-                            .filter((a) => a.severity !== "warning")
-                            .slice(0, 30)
+                            .slice(0, 100)
                             .map((a) => (
                               <li
                                 key={`${a.source ?? "employee"}-${a.employeeId ?? a.vehicleId ?? a.subcontractorId}-${a.certName}-${a.expiryDate}`}

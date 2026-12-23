@@ -49,15 +49,19 @@ test.describe("capturas demo", () => {
     }
 
     await openMenu(page);
+    await navItem(page, "security-nav-item").first().click();
+    await shot("08b-seguridad");
+
+    await openMenu(page);
     await navItem(page, "logistics-nav-item").first().click();
     await shot("09-logistica");
-    const res = page.getByRole("button", { name: /Reservas|Bookings/i }).first();
+    const res = page.locator("button, [role=tab]").filter({ hasText: /^\s*(Reservas|Bookings)/ }).first();
     if (await res.count()) {
       await res.click();
       await shot("10-reservas");
     }
 
-    const prov = page.getByRole("button", { name: /^\s*(Proveedores|Suppliers)/i }).first();
+    const prov = page.locator("button, [role=tab]").filter({ hasText: /^\s*(Proveedores|Suppliers)/ }).first();
     if (await prov.count()) {
       await prov.click();
       await shot("10b-proveedores");
@@ -66,7 +70,7 @@ test.describe("capturas demo", () => {
     await openMenu(page);
     await navItem(page, "schedule-nav-item").first().click();
     await shot("11-horario");
-    const horas = page.getByRole("button", { name: /Hojas de horas|Timesheets/i }).first();
+    const horas = page.locator("button, [role=tab]").filter({ hasText: /^\s*(Hojas de horas|Timesheets)/ }).first();
     if (await horas.count()) {
       await horas.click();
       const reg = page.getByRole("button", { name: /Registro de jornada|Working time record/i }).first();
