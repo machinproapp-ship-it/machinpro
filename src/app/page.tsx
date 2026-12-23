@@ -55,6 +55,7 @@ import {
   type ResourceRequest,
   type ResourceRequestStatus,
 } from "@/lib/resourceRequests";
+import { deleteSupplierDb, fetchSuppliers, saveSupplierDb } from "@/lib/suppliersDb";
 import { resolveInventoryQrScan } from "@/lib/inventoryQrResolve";
 import { permissionsToModule, type ModulePermissions } from "@/lib/modulePermissions";
 import { ProjectCalendar } from "@/components/ProjectCalendar";
@@ -911,10 +912,6 @@ function inspectionTemplateIdForRentalEquipmentType(
       return "tpl-equipment-001";
   }
 }
-
-const INITIAL_SUPPLIERS: Supplier[] = [
-  { id: "s1", name: "Materiales Norte", phone: "+1 514 555 0200", email: "ventas@materialesnorte.com", webLink: "", address: "Montreal, QC" },
-];
 
 // ─── Binders (Documentos de empresa) ─────────────────────────────────────────────
 
@@ -2385,16 +2382,20 @@ export default function Home() {
     return m;
   }, [formInstances, userTimeZone]);
 
-  const [suppliers, setSuppliers] = useState<Supplier[]>(() => {
-    if (typeof window === "undefined") return [];
-    try {
-      const raw = localStorage.getItem("machinpro_suppliers");
-      if (!raw) return [];
-      const parsed = JSON.parse(raw) as Supplier[];
-      if (!Array.isArray(parsed) || parsed.length === 0) return [];
-      return parsed;
-    } catch { return []; }
-  });
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const supplierSavingRef = useRef(false);
+  useEffect(() => {
+    if (!session || !companyId) return;
+    let cancelled = false;
+    fetchSuppliers(companyId)
+      .then((list) => {
+        if (!cancelled) setSuppliers(list);
+      })
+      .catch((e) => console.error("[page] suppliers load", e));
+    return () => {
+      cancelled = true;
+    };
+  }, [session, companyId]);
   const [requestModalProjectId, setRequestModalProjectId] = useState<string | null>(null);
   /** Reservar vehículo o equipo desde una obra (abre el panel de reservas). */
   const [equipmentModalProjectId, setEquipmentModalProjectId] = useState<string | null>(null);
@@ -6718,14 +6719,21 @@ export default function Home() {
     setEditingSupplierId(null);
     setSupplierDraft({});
   }
-  function saveSupplier() {
-    if (editingSupplierId) {
-      setSuppliers((prev) => prev.map((s) => s.id === editingSupplierId ? { ...s, ...supplierDraft } as Supplier : s));
-    } else {
-      const id = "s" + Date.now();
-      setSuppliers((prev) => [...prev, { id, name: supplierDraft.name ?? "", phone: supplierDraft.phone ?? "", email: supplierDraft.email ?? "", webLink: supplierDraft.webLink ?? "", address: supplierDraft.address ?? "", contacts: supplierDraft.contacts ?? [] } as Supplier]);
+  async function saveSupplier() {
+    if (!companyId || supplierSavingRef.current || !(supplierDraft.name ?? "").trim()) return;
+    supplierSavingRef.current = true;
+    try {
+      const saved = await saveSupplierDb(companyId, editingSupplierId, supplierDraft);
+      setSuppliers((prev) =>
+        [...prev.filter((x) => x.id !== saved.id), saved].sort((x, y) => x.name.localeCompare(y.name))
+      );
+      closeSupplierForm();
+    } catch (e) {
+      console.error("[page] supplier save", e);
+      showToast("error", (t as Record<string, string>).er_err_network ?? "No se pudo guardar. Revisa la conexión e inténtalo otra vez.");
+    } finally {
+      supplierSavingRef.current = false;
     }
-    closeSupplierForm();
   }
 
   function updateEmployee(id: string, _upd: Partial<Employee>) {
@@ -8237,7 +8245,13 @@ export default function Home() {
                 onAddSupplier={() => { setSupplierFormOpen(true); setEditingSupplierId(null); setSupplierDraft({}); }}
                 onEditSupplier={(s) => { setEditingSupplierId(s.id); setSupplierDraft({ ...s }); setSupplierFormOpen(true); }}
                 onDeleteSupplier={(id) => {
-                  setSuppliers((prev) => prev.filter((s) => s.id !== id));
+                  if (!companyId) return;
+                  deleteSupplierDb(companyId, id)
+                    .then(() => setSuppliers((prev) => prev.filter((s) => s.id !== id)))
+                    .catch((e) => {
+                      console.error("[page] supplier delete", e);
+                      showToast("error", (t as Record<string, string>).er_err_network ?? "No se pudo guardar. Revisa la conexión e inténtalo otra vez.");
+                    });
                 }}
                 canViewInventory={!!rolePerms.canViewInventory}
                 canManageInventory={!!rolePerms.canManageInventory}
@@ -10688,7 +10702,7 @@ export default function Home() {
             </div>
             <div className="mt-6 flex justify-end gap-2">
               <button type="button" onClick={closeSupplierForm} className="rounded-lg border border-zinc-300 dark:border-zinc-600 px-4 py-2.5 text-sm font-medium text-zinc-700 dark:text-zinc-300 min-h-[44px]">{t.cancel ?? "Cancelar"}</button>
-              <button type="button" onClick={saveSupplier} className="rounded-lg bg-amber-600 hover:bg-amber-500 px-4 py-2.5 text-sm font-medium text-white min-h-[44px]">{t.save ?? "Guardar"}</button>
+              <button type="button" onClick={() => void saveSupplier()} disabled={!(editSupplierDraft.name ?? "").trim()} className="rounded-lg bg-amber-600 hover:bg-amber-500 px-4 py-2.5 text-sm font-medium text-white min-h-[44px]">{t.save ?? "Guardar"}</button>
             </div>
           </div>
         </>

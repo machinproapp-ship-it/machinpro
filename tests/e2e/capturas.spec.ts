@@ -57,8 +57,21 @@ test.describe("capturas demo", () => {
       await shot("10-reservas");
     }
 
+    const prov = page.getByRole("button", { name: /^\s*(Proveedores|Suppliers)/i }).first();
+    if (await prov.count()) {
+      await prov.click();
+      await shot("10b-proveedores");
+    }
+
     await openMenu(page);
     await navItem(page, "schedule-nav-item").first().click();
     await shot("11-horario");
+    const horas = page.getByRole("button", { name: /Hojas de horas|Timesheets/i }).first();
+    if (await horas.count()) {
+      await horas.click();
+      const reg = page.getByRole("button", { name: /Registro de jornada|Working time record/i }).first();
+      if (await reg.count()) await reg.click();
+      await shot("12-registro-jornada");
+    }
   });
 });
