@@ -1595,10 +1595,10 @@ function TimesheetsView({
                       {sheet.weekStart} – {sheet.weekEnd}
                     </td>
                     <td className="whitespace-nowrap px-2 py-2 align-top text-xs tabular-nums text-zinc-700 dark:text-zinc-200">
-                      {sheet.regularHours}h
+                      {sheet.regularHours.toFixed(1)}h
                     </td>
                     <td className="whitespace-nowrap px-2 py-2 align-top text-xs tabular-nums text-zinc-700 dark:text-zinc-200">
-                      {sheet.overtimeHours}h
+                      {sheet.overtimeHours.toFixed(1)}h
                     </td>
                   </tr>
                 );
@@ -1679,15 +1679,15 @@ function TimesheetsView({
                       fill="currentColor"
                       className="text-zinc-900 dark:text-zinc-100"
                     >
-                      {sheet.totalHours}h
+                      {sheet.totalHours.toFixed(1)}h
                     </text>
                   </svg>
                   <div className="min-w-0">
                     <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                      {labels.regularHours ?? "Horas regulares"}: {sheet.regularHours}h
+                      {labels.regularHours ?? "Horas regulares"}: {sheet.regularHours.toFixed(1)}h
                     </p>
                     <p className="text-xs text-zinc-600 dark:text-zinc-400">
-                      {labels.overtimeHours ?? "Horas extra"}: {sheet.overtimeHours}h
+                      {labels.overtimeHours ?? "Horas extra"}: {sheet.overtimeHours.toFixed(1)}h
                     </p>
                     {showTimesheetCosts ? (
                       <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400 tabular-nums">
